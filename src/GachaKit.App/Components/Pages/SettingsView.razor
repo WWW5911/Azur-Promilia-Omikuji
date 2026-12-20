@@ -1,0 +1,177 @@
+@inject GachaAppState State
+
+<section class="page">
+    <div class="page-head"><h2>@L["nav.settings"]</h2></div>
+
+    <div class="card">
+        <h3>@L["settings.account"]</h3>
+        <div class="form-row">
+            <label>
+                <span>@L["settings.uid"]</span>
+                <input list="accounts" value="@State.Account" @onchange="@(change => State.SelectAccount(change.Value?.ToString()))" />
+                <datalist id="accounts">
+                    @foreach (var uid in State.Accounts)
+                    {
+                        <option value="@uid"></option>
+                    }
+                </datalist>
+            </label>
+            <label>
+                <span>@L["settings.server"]</span>
+                <input value="@State.ServerId" @onchange="@(change => State.SetServer(change.Value?.ToString()))" />
+            </label>
+        </div>
+    </div>
+
+    <div class="card">
+        <h3>@L["settings.languages"]</h3>
+        <div class="form-row">
+            <label>
+                <span>@L["settings.uiLanguage"]</span>
+                <select value="@(State.UiLanguageChoice ?? "")" @onchange="@(change => State.SetUiLanguage(change.Value is string { Length: > 0 } code ? code : null))">
+                    <option value="">@L["settings.followWindows"]</option>
+                    @foreach (var language in State.UiLanguages)
+                    {
+                        <option value="@language.Code">@language.Name</option>
+                    }
+                </select>
+            </label>
+            <label>
+                <span>@L["settings.nameLanguage"]</span>
+                <select value="@State.DisplayLanguage" @onchange="@(change => State.SetDisplayLanguage(change.Value?.ToString() ?? Languages.Chinese))">
+                    @foreach (var locale in NameLanguages)
+                    {
+                        <option value="@locale">@locale</option>
+                    }
+                </select>
+            </label>
+        </div>
+    </div>
+
+    <div class="card">
+        <h3>@L["settings.unmapped"] <small class="muted">@State.UnmappedRewards.Count</small></h3>
+        <p class="muted">@L["settings.unmappedHint"]</p>
+        @foreach (var (rewardId, count) in State.UnmappedRewards.Take(50))
+        {
+            var draft = DraftFor(rewardId);
+            <div class="form-row compact">
+                <code title="@L["common.countTitle"]">@rewardId ×@count</code>
+                <input placeholder="@L["settings.name"]" @bind="draft.Name" />
+                <select @bind="draft.Rank">
+                    <option value="">@L["settings.rank"]</option>
+                    @foreach (var rank in State.Game.Ranks)
+                    {
+                        <option value="@rank">@rank</option>
+                    }
+                </select>
+                <select @bind="draft.Category">
+                    @foreach (var category in State.Game.AllCategories)
+                    {
+                        <option value="@category.Id">@State.CategoryLabel(category.Id)</option>
+                    }
+                </select>
+                <button class="ghost" @onclick="@(() => SaveReward(rewardId, draft))">@L["settings.save"]</button>
+            </div>
+        }
+    </div>
+
+    @if (State.UnsetEvents.Count > 0)
+    {
+        <div class="card">
+            <h3>@L["settings.unsetEvents"]</h3>
+            <p class="muted">@L["settings.unsetEventsHint"]</p>
+            @foreach (var eventId in State.UnsetEvents)
+            {
+                <div class="form-row compact">
+                    <code>@eventId</code>
+                    <input placeholder="@L["settings.featured"]" value="@_featured.GetValueOrDefault(eventId)" @onchange="@(change => _featured[eventId] = change.Value?.ToString() ?? "")" />
+                    <button class="ghost" @onclick="@(() => State.SaveEvent(eventId, _featured.GetValueOrDefault(eventId) ?? ""))">@L["settings.save"]</button>
+                </div>
+            }
+        </div>
+    }
+
+    @if (State.MappingIssues.Count > 0)
+    {
+        <div class="card">
+            <h3>@L["settings.mappingIssues"]</h3>
+            <ul>
+                @foreach (var issue in State.MappingIssues)
+                {
+                    <li>@issue</li>
+                }
+            </ul>
+        </div>
+    }
+
+    <div class="card">
+        <h3>@L["settings.folders"]</h3>
+        <div class="actions">
+            <button class="ghost" @onclick="@(() => State.OpenFolder(State.Folders.Data))">@L["settings.dataFolder"]</button>
+            <button class="ghost" @onclick="@(() => State.OpenFolder(State.Folders.Mappings))">@L["settings.mappingFolder"]</button>
+            <button class="ghost" @onclick="@(() => State.OpenFolder(State.Folders.Locales))">@L["settings.localesFolder"]</button>
+            <button class="ghost" @onclick="@(() => State.OpenFolder(State.Folders.Exports))">@L["settings.exportsFolder"]</button>
+            <button class="ghost" @onclick="State.ReloadMappings">@L["settings.reloadMappings"]</button>
+        </div>
+    </div>
+
+    <details class="card">
+        <summary><h3>@L["settings.developer"]</h3></summary>
+        <p class="muted">@L["settings.developerHint"]</p>
+        <label class="check">
+            <input type="checkbox" checked="@State.RecordAllUdp" @onchange="@(change => State.SetRecordAllUdp(change.Value is true))" />
+            <span>@L["settings.recordAllUdp"]</span>
+        </label>
+        <div class="form-row">
+            <label>
+                <span>@L["settings.replay"]</span>
+                <InputFile accept=".jsonl" OnChange="Replay" disabled="@(State.Status != AppStatus.Idle)" />
+            </label>
+            <button class="ghost" @onclick="@(() => State.OpenFolder(State.Folders.PacketLogs))">@L["settings.packetFolder"]</button>
+        </div>
+    </details>
+</section>
+
+@code {
+    private sealed class RewardDraft
+    {
+        public string Name { get; set; } = "";
+        public string Rank { get; set; } = "";
+        public string Category { get; set; } = RewardCategory.NoneId;
+    }
+
+    private readonly Dictionary<string, RewardDraft> _drafts = [];
+    private readonly Dictionary<string, string> _featured = [];
+    private const long MaxReplayBytes = 256L * 1024 * 1024;
+
+    private IEnumerable<string> NameLanguages =>
+        State.Catalog.Rewards.SelectMany(reward => reward.Names.Keys).Append(Languages.Chinese).Append(Languages.English)
+            .Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.Ordinal);
+
+    private RewardDraft DraftFor(string rewardId)
+    {
+        if (!_drafts.TryGetValue(rewardId, out var draft))
+        {
+            draft = new RewardDraft { Category = State.Catalog.CategoryOf(rewardId) };
+            _drafts[rewardId] = draft;
+        }
+        return draft;
+    }
+
+    private void SaveReward(string rewardId, RewardDraft draft)
+    {
+        State.SaveReward(rewardId, draft.Rank, draft.Category, draft.Name);
+        _drafts.Remove(rewardId);
+    }
+
+    private async Task Replay(InputFileChangeEventArgs change)
+    {
+        Directory.CreateDirectory(State.Folders.PacketLogs);
+        var path = Path.Combine(State.Folders.PacketLogs, $"replay_{DateTime.Now:yyyyMMdd_HHmmss}_{Path.GetFileName(change.File.Name)}");
+        await using (var output = File.Create(path))
+        {
+            await change.File.OpenReadStream(MaxReplayBytes).CopyToAsync(output);
+        }
+        await State.ReplayAsync(path);
+    }
+}

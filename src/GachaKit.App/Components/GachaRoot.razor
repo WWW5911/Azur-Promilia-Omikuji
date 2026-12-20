@@ -1,0 +1,31 @@
+@implements IDisposable
+@inject GachaAppState State
+@inject IJSRuntime JS
+
+<CascadingValue Value="State.Text">
+    <GachaShell />
+</CascadingValue>
+
+@code {
+    private string? _shownLanguage;
+
+    protected override void OnInitialized()
+    {
+        State.Changed += OnStateChanged;
+        State.StartPendingCapture();
+    }
+
+    private void OnStateChanged() => _ = InvokeAsync(StateHasChanged);
+
+    /// <summary>The page language picks the right Han glyphs and tells screen readers how to speak the text.</summary>
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_shownLanguage != State.Text.Code)
+        {
+            _shownLanguage = State.Text.Code;
+            await JS.InvokeVoidAsync("gachaSetLanguage", _shownLanguage == UiText.Chinese ? "zh-Hant" : _shownLanguage);
+        }
+    }
+
+    public void Dispose() => State.Changed -= OnStateChanged;
+}

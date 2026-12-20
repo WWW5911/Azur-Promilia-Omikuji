@@ -1,0 +1,11 @@
+id,type,rank,category,name.zh-hant,name.en
+char_aria,character,S,character,艾莉亞,Aria
+char_bram,character,S,character,布拉姆,Bram
+char_cyra,character,S,limited_character,希拉,Cyra
+char_dune,character,S,limited_character,杜恩,Dune
+char_eon,character,A,,伊恩,Eon
+char_fay,character,A,,菲伊,Fay
+wpn_starfall,weapon,S,weapon,星墜,Starfall
+wpn_ember,weapon,A,,餘燼,Ember
+item_crystal,item,B,,結晶,Crystal
+item_scroll,item,B,,卷軸,Scroll

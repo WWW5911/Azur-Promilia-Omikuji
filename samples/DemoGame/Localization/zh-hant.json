@@ -1,0 +1,11 @@
+{
+  "pool.standard": "常駐祈願",
+  "pool.limited": "限定祈願",
+  "pool.weapon": "武器祈願",
+  "category.character": "S 角色",
+  "category.limited_character": "S 限定角色",
+  "category.weapon": "S 武器",
+  "category.cosmetic": "外觀",
+  "rarity.topTargets": "S 角色／武器",
+  "capture.gameHint": "DemoGame 是範例，沒有真的遊戲。到「設定 → 開發者工具 → 重播封包紀錄」選 demo_packets.jsonl，就能看到完整流程。"
+}

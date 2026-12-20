@@ -1,0 +1,104 @@
+@inject GachaAppState State
+@inject GachaShellOptions Options
+
+<section class="page">
+    <div class="page-head"><h2>@L["nav.capture"]</h2></div>
+
+    <div class="card">
+        <ol class="steps">
+            <li>@L["capture.step1"]</li>
+            <li>@L["capture.step2"]</li>
+            <li>@L["capture.step3"]</li>
+        </ol>
+        @if (Options.CaptureHintKey is { } hint && L[hint] != hint)
+        {
+            <p class="muted">@L[hint]</p>
+        }
+
+        <div class="form-row">
+            <label>
+                <span>@L["capture.address"]</span>
+                <select @bind="_address" disabled="@Busy">
+                    @foreach (var address in _addresses)
+                    {
+                        <option value="@address.Ip">@address.Ip (@address.InterfaceName)</option>
+                    }
+                </select>
+            </label>
+            <label>
+                <span>@L["capture.backend"]</span>
+                <select @bind="_backend" disabled="@Busy">
+                    <option value="@CaptureBackendKind.RawSocket">@L["capture.backendRaw"]</option>
+                    <option value="@CaptureBackendKind.Auto">@L["capture.backendAuto"]</option>
+                    <option value="@CaptureBackendKind.Npcap">Npcap</option>
+                </select>
+            </label>
+            <label class="check">
+                <input type="checkbox" @bind="_record" disabled="@Busy" />
+                <span>@L["capture.recordPackets"]</span>
+            </label>
+        </div>
+
+        <div class="actions">
+            @if (State.Status == AppStatus.Idle)
+            {
+                <button class="primary" id="capture-start" disabled="@(_address is null)" @onclick="Start">@L["capture.start"]</button>
+            }
+            else
+            {
+                <button class="primary" id="capture-stop" disabled="@(State.Status == AppStatus.Stopping)" @onclick="State.StopAsync">@L["capture.stop"]</button>
+            }
+            @if (State.Game.Window is not null)
+            {
+                @if (State.AutoPaging)
+                {
+                    <button class="ghost" @onclick="State.StopAutoPage">@L["autopage.stop"]</button>
+                }
+                else
+                {
+                    <button class="ghost" disabled="@(State.PageablePool is null)" title="@L["autopage.title"]" @onclick="State.StartAutoPageAsync">
+                        @(State.PageablePool is { } pool ? L["autopage.start", State.PoolLabel(pool)] : L["autopage.unavailable"])
+                    </button>
+                }
+            }
+        </div>
+        @if (State.AutoPageStatus is { } paging)
+        {
+            <p class="muted">@paging</p>
+        }
+    </div>
+
+    <div class="stat-row">
+        <div class="stat"><span class="stat-label">@L["capture.packets"]</span><span class="stat-value">@State.PacketCount.ToString("N0")</span></div>
+        <div class="stat"><span class="stat-label">@L["capture.inbound"]</span><span class="stat-value">@State.InboundCount.ToString("N0")</span></div>
+        <div class="stat"><span class="stat-label">@L["capture.outbound"]</span><span class="stat-value">@State.OutboundCount.ToString("N0")</span></div>
+    </div>
+
+    <div class="card">
+        <h3>@L["capture.activity"]</h3>
+        <pre class="log">@string.Join("\n", State.Activity)</pre>
+    </div>
+</section>
+
+@code {
+    private IReadOnlyList<LocalAddress> _addresses = [];
+    private string? _address;
+    private CaptureBackendKind _backend = CaptureBackendKind.RawSocket;
+    private bool _record;
+
+    private bool Busy => State.Status != AppStatus.Idle;
+
+    protected override void OnInitialized()
+    {
+        _addresses = LocalAddresses.List();
+        _address = LocalAddresses.Preferred() ?? _addresses.FirstOrDefault()?.Ip;
+    }
+
+    private void Start()
+    {
+        if (_address is not null)
+        {
+            State.Start(_address, _backend, _record);
+        }
+    }
+}

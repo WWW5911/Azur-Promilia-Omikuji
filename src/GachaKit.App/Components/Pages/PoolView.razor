@@ -1,0 +1,106 @@
+@inject GachaAppState State
+
+<section class="page">
+    <div class="page-head">
+        <h2>@State.PoolLabel(Pool)@(EventId is { } id ? $" · {State.EventName(id) ?? id}" : "")</h2>
+        @if (History is { } exportable)
+        {
+            <button class="ghost" @onclick="@(() => State.ExportCsv([exportable], Pool.FilePrefix))">@L["pool.exportCsv"]</button>
+        }
+    </div>
+
+    @if (History is not { Rows.Count: > 0 } history)
+    {
+        <div class="empty"><p>@L["common.noRecords"]</p></div>
+    }
+    else
+    {
+        var analysis = State.Analyze(history, EventId);
+        @foreach (var warning in history.Warnings)
+        {
+            <div class="alert">@warning.Reason</div>
+        }
+        <div class="stat-row">
+            <div class="stat"><span class="stat-label">@L["pool.pulls"]</span><span class="stat-value">@analysis.TotalPulls.ToString("N0")</span></div>
+            <div class="stat"><span class="stat-label">@L["pool.topRankCount", State.Game.TopRank ?? ""]</span><span class="stat-value">@analysis.TopRankCount</span></div>
+            <div class="stat"><span class="stat-label">@L["pool.average"]</span><span class="stat-value">@(analysis.AverageInterval?.ToString("0.0") ?? "—")</span></div>
+            <div class="stat"><span class="stat-label">@L["pool.median"]</span><span class="stat-value">@(analysis.MedianInterval?.ToString("0.#") ?? "—")</span></div>
+            <div class="stat"><span class="stat-label">@L["overview.luck"]</span><span class="stat-value"><LuckTag Score="analysis.Luck" Fallback="@(Pool.Pity is null ? "—" : L["common.undetermined"])" FallbackReason="@L["common.undeterminedReason"]" /></span></div>
+        </div>
+
+        @if (analysis.TopRankPity is not null || analysis.LimitedPity is not null || analysis.SecondRankPity is not null)
+        {
+            <div class="card">
+                @if (analysis.TopRankPity is { } pity)
+                {
+                    <PityMeter Status="pity" Label="@L["pity.topRank", State.Game.TopRank ?? ""]" />
+                }
+                @if (analysis.LimitedPity is { } limited)
+                {
+                    <PityMeter Status="limited" Label="@L["pity.limited"]" />
+                }
+                @if (analysis.SecondRankPity is { } second)
+                {
+                    <PityMeter Status="second" Label="@L["pity.secondRank", State.Game.SecondRank ?? ""]" />
+                }
+            </div>
+        }
+
+        <div class="grid-2">
+            <div class="card">
+                <h3>@L["pool.topRankList", State.Game.TopRank ?? ""]</h3>
+                @if (analysis.TopRankPulls.Count == 0)
+                {
+                    <p class="muted">@L["pool.noTopRank"]</p>
+                }
+                else
+                {
+                    <table class="mini">
+                        <thead><tr><th>@L["records.reward"]</th><th>@L["records.time"]</th><th class="num">@L["pool.spent"]</th></tr></thead>
+                        <tbody>
+                            @foreach (var pull in analysis.TopRankPulls)
+                            {
+                                <tr class="@(pull.IsLimited ? "limited" : null)">
+                                    <td>@pull.Name @if (pull.IsLimited) { <span class="tag">@L["label.limited"]</span> }</td>
+                                    <td>@pull.Timestamp</td>
+                                    <td class="num">@(pull.IsLowerBound ? L["common.atLeast", pull.PullsSpent] : pull.PullsSpent.ToString())</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                }
+            </div>
+            <div class="card">
+                <h3>@L["pool.intervals"]</h3>
+                <ColumnChart Buckets="analysis.IntervalHistogram" Unit="@L["common.timesUnit"]" />
+                <h3>@L["pool.rarity"]</h3>
+                <ColumnChart Buckets="analysis.RarityMix" Unit="@L["common.pullUnit"]" />
+            </div>
+            <div class="card">
+                <h3>@L["pool.overTime", analysis.TimeUnit]</h3>
+                <ColumnChart Buckets="analysis.PullsOverTime" Unit="@L["common.pullUnit"]" />
+            </div>
+            <div class="card">
+                <h3>@L["pool.topRewards"]</h3>
+                <table class="mini">
+                    <tbody>
+                        @foreach (var bucket in analysis.TopRewards)
+                        {
+                            <tr><td>@bucket.Label</td><td class="num">@bucket.Count</td></tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired]
+    public PoolDefinition Pool { get; set; } = null!;
+
+    [Parameter]
+    public string? EventId { get; set; }
+
+    private PoolHistory? History => State.History(Pool.Id);
+}

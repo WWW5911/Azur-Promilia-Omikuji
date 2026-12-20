@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net9.0</TargetFramework>
+    <RootNamespace>GachaKit</RootNamespace>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- The framework's own interface text. A game adds or overrides keys with its own locales.*.json resources. -->
+    <EmbeddedResource Include="Localization\*.json" LogicalName="gachakit.locales.%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="GachaKit.Core.Tests" />
+  </ItemGroup>
+
+</Project>

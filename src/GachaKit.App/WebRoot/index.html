@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>GachaKit</title>
+    <base href="/" />
+    <link rel="stylesheet" href="gachakit.css" />
+    <!-- A game embeds its own webroot/game.css to change colors or anything else. -->
+    <link rel="stylesheet" href="game.css" />
+    <link rel="icon" href="icon.svg" type="image/svg+xml">
+</head>
+
+<body>
+
+    <div id="app"><span data-zh="載入中…" data-en="Loading…"></span></div>
+
+    <div id="blazor-error-ui">
+        <span data-zh="發生未預期的錯誤。" data-en="An unexpected error occurred."></span>
+        <a href="" class="reload" data-zh="重新載入" data-en="Reload"></a>
+        <a class="dismiss">🗙</a>
+    </div>
+
+    <script>
+        // The chosen language is not known until the app starts, so this text follows Windows.
+        window.gachaSetLanguage = code => { document.documentElement.lang = code; };
+        (() => {
+            const chinese = /^zh/i.test(navigator.language);
+            document.documentElement.lang = chinese ? "zh-Hant" : "en";
+            for (const element of document.querySelectorAll("[data-zh]")) {
+                element.textContent = chinese ? element.dataset.zh : element.dataset.en;
+            }
+        })();
+    </script>
+
+    <script src="_framework/blazor.webview.js" autostart="false"></script>
+
+</body>
+
+</html>

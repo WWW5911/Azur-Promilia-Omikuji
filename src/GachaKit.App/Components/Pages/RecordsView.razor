@@ -1,0 +1,90 @@
+@inject GachaAppState State
+
+<section class="page">
+    <div class="page-head">
+        <h2>@L["nav.records"]</h2>
+        <div class="actions">
+            <select @bind="_poolId">
+                <option value="">@L["records.allPools"]</option>
+                @foreach (var history in State.Histories)
+                {
+                    <option value="@history.Pool.Id">@State.PoolLabel(history.Pool)</option>
+                }
+            </select>
+            <input type="search" placeholder="@L["common.search"]" @bind="_query" @bind:event="oninput" />
+            <button class="ghost" disabled="@(State.Histories.Count == 0)" @onclick="Export">@L["pool.exportCsv"]</button>
+        </div>
+    </div>
+
+    @if (Rows.Count == 0)
+    {
+        <div class="empty"><p>@L["common.noRecords"]</p></div>
+    }
+    else
+    {
+        <p class="muted">@L["records.count", Rows.Count.ToString("N0")]</p>
+        <div class="table-wrap">
+            <table class="records">
+                <thead>
+                    <tr>
+                        <th>@L["records.time"]</th>
+                        <th>@L["records.pool"]</th>
+                        <th>@L["records.event"]</th>
+                        <th>@L["records.reward"]</th>
+                        <th>@L["records.rank"]</th>
+                        <th>@L["records.category"]</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var (pool, row) in Rows.Take(Limit))
+                    {
+                        <tr class="@RowClass(row)">
+                            <td>@row.Timestamp</td>
+                            <td>@State.PoolLabel(pool)</td>
+                            <td>@(row.EventId is { } id ? State.EventName(id) ?? id : "")</td>
+                            <td>
+                                @State.DisplayName(row)
+                                @if (!row.IsMapped) { <span class="tag warn">@L["common.unmapped"]</span> }
+                                @if (!row.CountsAsPull) { <span class="tag">@L["records.notPull"]</span> }
+                            </td>
+                            <td>@row.Rank</td>
+                            <td>@(row.CategoryId == RewardCategory.NoneId ? "" : State.CategoryLabel(row.CategoryId))</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        @if (Rows.Count > Limit)
+        {
+            <button class="ghost" @onclick="@(() => Limit += 500)">@L["records.more", Rows.Count - Limit]</button>
+        }
+    }
+</section>
+
+@code {
+    private string _poolId = "";
+    private string _query = "";
+    private int Limit = 500;
+
+    private List<(PoolDefinition Pool, PullRow Row)> Rows =>
+        State.Histories.Where(history => _poolId.Length == 0 || history.Pool.Id == _poolId)
+            .SelectMany(history => history.Rows.Select(row => (history.Pool, row)))
+            .Where(entry => _query.Length == 0
+                || State.DisplayName(entry.row).Contains(_query, StringComparison.OrdinalIgnoreCase)
+                || entry.row.RewardId.Contains(_query, StringComparison.OrdinalIgnoreCase))
+            .OrderByDescending(entry => entry.row.Timestamp, StringComparer.Ordinal)
+            .ToList();
+
+    private string? RowClass(PullRow row) => State.Game.Category(row.CategoryId) switch
+    {
+        { IsLimited: true } => "row-limited",
+        { IsTopRank: true } => "row-top",
+        _ => null,
+    };
+
+    private void Export()
+    {
+        var histories = State.Histories.Where(history => _poolId.Length == 0 || history.Pool.Id == _poolId).ToList();
+        State.ExportCsv(histories, _poolId.Length == 0 ? "all" : State.Game.Pool(_poolId).FilePrefix);
+    }
+}

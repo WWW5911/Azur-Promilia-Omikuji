@@ -1,0 +1,11 @@
+{
+  "pool.standard": "Standard Wish",
+  "pool.limited": "Limited Wish",
+  "pool.weapon": "Weapon Wish",
+  "category.character": "S character",
+  "category.limited_character": "S limited character",
+  "category.weapon": "S weapon",
+  "category.cosmetic": "Cosmetic",
+  "rarity.topTargets": "S characters / weapons",
+  "capture.gameHint": "DemoGame is a sample with no real game. Open Settings → Developer tools → Replay a packet log and choose demo_packets.jsonl to see the whole flow."
+}

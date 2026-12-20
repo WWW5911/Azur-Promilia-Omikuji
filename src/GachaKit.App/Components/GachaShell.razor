@@ -1,0 +1,132 @@
+@inject GachaAppState State
+@inject GachaShellOptions Options
+
+<div class="app">
+    <header class="topbar">
+        <h1 class="brand"><img class="brand-mark" src="icon.svg" alt="" />@(Options.Title ?? State.Game.Name)</h1>
+        <nav class="topnav" aria-label="@L["nav.main"]">
+            <button id="nav-capture" class="@TopClass("capture")" aria-current="@Current(_page == "capture")" @onclick="@(() => Show("capture"))">@(Capturing ? L["nav.capturing"] : L["nav.capture"])</button>
+            <button id="nav-records" class="@TopClass("records")" aria-current="@Current(_page == "records")" @onclick="@(() => Show("records"))">@L["nav.records"]</button>
+            <button id="nav-settings" class="@TopClass("settings")" aria-current="@Current(_page == "settings")" @onclick="@(() => Show("settings"))">
+                @L["nav.settings"]
+                @if (State.UnmappedRewards.Count + State.UnsetEvents.Count > 0)
+                {
+                    <small class="badge" title="@L["nav.todoTitle"]">@(State.UnmappedRewards.Count + State.UnsetEvents.Count)</small>
+                }
+            </button>
+        </nav>
+        <div class="topbar-status">
+            <span class="saved">@(State.LastSaved is { } saved ? L["nav.savedAt", saved.ToString("HH:mm:ss")] : L["nav.autosave"])</span>
+            <span class="@(Capturing ? "status-chip live" : "status-chip")">@StatusText</span>
+        </div>
+    </header>
+
+    <aside class="sidenav">
+        <nav aria-label="@L["nav.pools"]">
+            <button class="@SideClass(_page == "overview")" aria-current="@Current(_page == "overview")" @onclick="@(() => Show("overview"))">@L["nav.overview"]</button>
+            @foreach (var pool in State.Game.Pools)
+            {
+                var history = State.History(pool.Id);
+                var events = pool.HasEvents && history is not null ? State.EventsOf(history) : [];
+                <button class="@SideClass(_page == "pool" && _pool == pool.Id && _event is null)" @onclick="@(() => OpenPool(pool.Id, null))">
+                    <span>@State.PoolLabel(pool)</span>
+                    <small class="count">@(history?.Rows.Count(row => row.CountsAsPull) ?? 0)</small>
+                </button>
+                @foreach (var group in events)
+                {
+                    <button class="@($"{SideClass(_page == "pool" && _pool == pool.Id && _event == group.Id)} sub")" title="@group.Id" @onclick="@(() => OpenPool(pool.Id, group.Id))">
+                        <span>@group.Name</span>
+                        <small class="count">@group.Pulls</small>
+                    </button>
+                }
+            }
+            @if (Options.ExtraPages.Count > 0)
+            {
+                <hr class="side-divider" />
+                @foreach (var extra in Options.ExtraPages)
+                {
+                    <button class="@SideClass(_page == "extra:" + extra.Id)" @onclick="@(() => Show("extra:" + extra.Id))">@L[extra.LabelKey]</button>
+                }
+            }
+        </nav>
+    </aside>
+
+    <main class="main">
+        @if (State.Error is { } error)
+        {
+            <div class="alert error" role="alert">@error</div>
+        }
+        @if (State.Notice is { } notice)
+        {
+            <div class="alert">@notice</div>
+        }
+        @if (State.FallbackReason is { } fallback)
+        {
+            <div class="alert">@L["home.npcapFallback", fallback]</div>
+        }
+
+        @switch (_page)
+        {
+            case "capture":
+                <CaptureView />
+                break;
+            case "records":
+                <RecordsView />
+                break;
+            case "settings":
+                <SettingsView />
+                break;
+            case "pool" when State.Game.FindPool(_pool ?? "") is { } pool:
+                <PoolView Pool="pool" EventId="@_event" />
+                break;
+            case var extraPage when extraPage.StartsWith("extra:") && Options.ExtraPages.FirstOrDefault(extra => "extra:" + extra.Id == extraPage) is { } extra:
+                <DynamicComponent Type="extra.Component" />
+                break;
+            default:
+                <OverviewView OnOpenPool="@(id => OpenPool(id, null))" OnCapture="@(() => Show("capture"))" />
+                break;
+        }
+    </main>
+</div>
+
+@code {
+    private string _page = "overview";
+    private string? _pool;
+    private string? _event;
+
+    private bool Capturing => State.Status != AppStatus.Idle;
+
+    private string StatusText => State.Status switch
+    {
+        AppStatus.Capturing => L["status.capturing", State.PacketCount.ToString("N0")],
+        AppStatus.Stopping => L["status.stopping"],
+        _ => L["status.idle"],
+    };
+
+    protected override void OnInitialized()
+    {
+        if (State.Histories.Count == 0)
+        {
+            _page = "capture";
+        }
+    }
+
+    private void Show(string page)
+    {
+        _page = page;
+        _event = null;
+    }
+
+    private void OpenPool(string poolId, string? eventId)
+    {
+        _page = "pool";
+        _pool = poolId;
+        _event = eventId;
+    }
+
+    private string TopClass(string page) => _page == page ? "topnav-item active" : "topnav-item";
+
+    private static string SideClass(bool active) => active ? "side-item active" : "side-item";
+
+    private static string? Current(bool active) => active ? "page" : null;
+}

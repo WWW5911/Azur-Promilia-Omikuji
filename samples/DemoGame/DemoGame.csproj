@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net9.0</TargetFramework>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Seeds for the editable tables the app creates in its mappings folder. -->
+    <EmbeddedResource Include="Mappings\*.csv" LogicalName="mappings.%(Filename)%(Extension)" />
+    <!-- Pool and category names, and any framework text this game wants to say differently. -->
+    <EmbeddedResource Include="Localization\*.json" LogicalName="locales.%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\GachaKit.Core\GachaKit.Core.csproj" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,67 @@
+@inject GachaAppState State
+
+<section class="page">
+    <div class="page-head">
+        <h2>@L["nav.overview"]</h2>
+        @if (State.Account is { Length: > 0 } account)
+        {
+            <span class="muted">@L["overview.account", account]</span>
+        }
+    </div>
+
+    @if (State.Histories.Count == 0)
+    {
+        <div class="empty">
+            <p>@L["common.noRecords"]</p>
+            <button class="primary" @onclick="OnCapture">@L["common.goCapture"]</button>
+        </div>
+    }
+    else
+    {
+        var analyses = State.Histories.Select(history => (History: history, Analysis: State.Analyze(history))).ToList();
+        var overall = PoolAnalyzer.OverallLuck(analyses.Select(entry => entry.Analysis));
+        <div class="stat-row">
+            <div class="stat">
+                <span class="stat-label">@L["overview.totalPulls"]</span>
+                <span class="stat-value">@analyses.Sum(entry => entry.Analysis.TotalPulls).ToString("N0")</span>
+            </div>
+            <div class="stat">
+                <span class="stat-label">@L["overview.topRank"]</span>
+                <span class="stat-value">@analyses.Sum(entry => entry.Analysis.TopRankCount)</span>
+            </div>
+            <div class="stat">
+                <span class="stat-label">@L["overview.luck"]</span>
+                <span class="stat-value"><LuckTag Score="overall" Fallback="@L["common.undetermined"]" FallbackReason="@L["common.undeterminedReason"]" /></span>
+            </div>
+        </div>
+
+        <div class="cards">
+            @foreach (var (history, analysis) in analyses)
+            {
+                <article class="card pool-card" @onclick="@(() => OnOpenPool.InvokeAsync(history.Pool.Id))">
+                    <header class="card-head">
+                        <h3>@State.PoolLabel(history.Pool)</h3>
+                        <LuckTag Score="analysis.Luck" Fallback="@(history.Pool.Pity is null ? null : L["common.undetermined"])" FallbackReason="@L["common.undeterminedReason"]" />
+                    </header>
+                    <p class="muted">@L["overview.poolLine", analysis.TotalPulls.ToString("N0"), analysis.TopRankCount, analysis.AverageInterval?.ToString("0.0") ?? "—"]</p>
+                    @if (analysis.TopRankPity is { } pity)
+                    {
+                        <PityMeter Status="pity" Label="@L["pity.topRank", State.Game.TopRank ?? ""]" />
+                    }
+                    @if (analysis.LimitedPity is { } limited)
+                    {
+                        <PityMeter Status="limited" Label="@L["pity.limited"]" />
+                    }
+                </article>
+            }
+        </div>
+    }
+</section>
+
+@code {
+    [Parameter]
+    public EventCallback<string> OnOpenPool { get; set; }
+
+    [Parameter]
+    public EventCallback OnCapture { get; set; }
+}
