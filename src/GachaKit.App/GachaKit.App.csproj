@@ -20,4 +20,8 @@
     <ProjectReference Include="..\GachaKit.Core\GachaKit.Core.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="GachaKit.App.Tests" />
+  </ItemGroup>
+
 </Project>

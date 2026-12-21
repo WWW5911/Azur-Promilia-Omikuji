@@ -34,6 +34,12 @@ public sealed record GameWindowProfile(
 /// </summary>
 public interface IGameProtocol
 {
+    /// <summary>
+    /// False while the decoder is still being written and recognizes no requests. A packet log then keeps all
+    /// traffic it may, since a log of recognized requests alone would be empty.
+    /// </summary>
+    bool RecognizesHistory => true;
+
     /// <summary>How many rows one history page shows. One response may hold several pages.</summary>
     int RowsPerPage { get; }
 
@@ -85,6 +91,18 @@ public abstract class GameDefinition
     /// <c>mappings.&lt;file&gt;.csv</c> for the seeds of the editable reward and event tables.
     /// </summary>
     public virtual Assembly ResourceAssembly => GetType().Assembly;
+
+    /// <summary>
+    /// Server ports whose TCP traffic a packet log may keep. TCP is otherwise never written, because it often
+    /// carries logins, so list only a game server port that carries no account credentials, never a web port.
+    /// </summary>
+    public virtual IReadOnlyCollection<int> LoggedTcpPorts => [];
+
+    /// <summary>
+    /// Reads the history from the game's screen, for a game whose traffic cannot be decoded. Null when the game
+    /// is read from packets only.
+    /// </summary>
+    public virtual GachaKit.Screen.IHistoryScreen? Screen => null;
 
     /// <summary>Null when auto paging is not supported.</summary>
     public virtual GameWindowProfile? Window => null;

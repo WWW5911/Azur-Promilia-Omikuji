@@ -8,19 +8,20 @@ namespace GachaKit.Session;
 
 public enum PacketLogMode
 {
-    /// <summary>Recognized history requests, and inbound UDP on the same stream shortly after one.</summary>
+    /// <summary>Recognized history requests, and inbound packets on the same stream shortly after one.</summary>
     HistoryOnly,
 
     /// <summary>
-    /// Every UDP packet to or from this computer, for a game whose requests the protocol does not recognize
-    /// yet. Open the game's history while recording, then look for the pages in the log.
+    /// Every UDP packet to or from this computer, and TCP on the game's <see cref="GameDefinition.LoggedTcpPorts"/>,
+    /// for a game whose requests the protocol does not recognize yet. Open the game's history while recording,
+    /// then look for the pages in the log.
     /// </summary>
-    AllUdp,
+    AllTraffic,
 }
 
 /// <summary>
 /// A JSON Lines record of game traffic, for writing and testing a decoder against real bytes. TCP often
-/// carries login traffic, so it is never written. A problem here only ends the log, because diagnostics
+/// carries login traffic, so it is written only on the server ports the game declares safe. A problem here only ends the log, because diagnostics
 /// must not interrupt a capture. <see cref="Read"/> turns a log back into packets to replay.
 /// </summary>
 public sealed class PacketLog : IDisposable
@@ -35,13 +36,16 @@ public sealed class PacketLog : IDisposable
     private readonly Dictionary<(string RemoteIp, int RemotePort, int LocalPort), DateTimeOffset> _lastRequest = [];
     private readonly TimeProvider _time;
     private readonly long _maxBytes;
+    private readonly IReadOnlyCollection<int> _tcpPorts;
     private StreamWriter? _writer;
     private long _bytes;
 
-    public PacketLog(Stream output, string gameId, string captureName, PacketLogMode mode = PacketLogMode.HistoryOnly, TimeProvider? time = null, long maxBytes = DefaultMaxBytes)
+    /// <param name="tcpPorts">Server ports whose TCP traffic may be written, from <see cref="GameDefinition.LoggedTcpPorts"/>.</param>
+    public PacketLog(Stream output, string gameId, string captureName, PacketLogMode mode = PacketLogMode.HistoryOnly, TimeProvider? time = null, long maxBytes = DefaultMaxBytes, IReadOnlyCollection<int>? tcpPorts = null)
     {
         _time = time ?? TimeProvider.System;
         _maxBytes = maxBytes;
+        _tcpPorts = tcpPorts ?? [];
         Mode = mode;
         _writer = new StreamWriter(output, new UTF8Encoding(false)) { AutoFlush = true };
         WriteLine(new JsonObject
@@ -51,6 +55,7 @@ public sealed class PacketLog : IDisposable
             ["game"] = gameId,
             ["mode"] = mode.ToString(),
             ["capture"] = captureName,
+            ["tcp_ports"] = new JsonArray(_tcpPorts.Order().Select(port => (JsonNode?)port).ToArray()),
             ["started_at"] = Now(),
         });
     }
@@ -62,15 +67,19 @@ public sealed class PacketLog : IDisposable
     public string? Failure { get; private set; }
 
     /// <summary>Starts a new file, named by the time so an earlier log is never overwritten.</summary>
-    public static PacketLog Create(string folder, string gameId, string captureName, PacketLogMode mode = PacketLogMode.HistoryOnly)
+    public static PacketLog Create(string folder, string gameId, string captureName, PacketLogMode mode = PacketLogMode.HistoryOnly, IReadOnlyCollection<int>? tcpPorts = null)
     {
         Directory.CreateDirectory(folder);
         var path = System.IO.Path.Combine(folder, $"packets_{DateTime.Now:yyyyMMdd_HHmmss}.jsonl");
-        return new PacketLog(new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.Read), gameId, captureName, mode) { Path = path };
+        return new PacketLog(new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.Read), gameId, captureName, mode, tcpPorts: tcpPorts) { Path = path };
     }
 
     public void Request(IpPacket packet, PageRequest request)
     {
+        if (!MayWrite(packet, packet.DstPort))
+        {
+            return;
+        }
         _lastRequest[(packet.DstIp, packet.DstPort, packet.SrcPort)] = _time.GetUtcNow();
         var entry = Entry(packet, "out", "request");
         entry["pool"] = request.PoolId;
@@ -81,14 +90,14 @@ public sealed class PacketLog : IDisposable
 
     /// <summary>Whether an inbound packet should be written.</summary>
     public bool FollowsRequest(IpPacket packet) =>
-        !packet.IsTcp
-        && (Mode == PacketLogMode.AllUdp
+        MayWrite(packet, packet.SrcPort)
+        && (Mode == PacketLogMode.AllTraffic
             || (_lastRequest.TryGetValue((packet.SrcIp, packet.SrcPort, packet.DstPort), out var at) && _time.GetUtcNow() - at <= RequestWindow));
 
-    /// <summary>In <see cref="PacketLogMode.AllUdp"/>, an outbound packet the protocol did not recognize.</summary>
+    /// <summary>In <see cref="PacketLogMode.AllTraffic"/>, an outbound packet the protocol did not recognize.</summary>
     public void Outbound(IpPacket packet)
     {
-        if (Mode == PacketLogMode.AllUdp && !packet.IsTcp)
+        if (Mode == PacketLogMode.AllTraffic && MayWrite(packet, packet.DstPort))
         {
             Write(Entry(packet, "out", "other"), packet);
         }
@@ -126,7 +135,8 @@ public sealed class PacketLog : IDisposable
                 (int)entry["src_port"]!,
                 (int)entry["dst_port"]!,
                 Convert.FromHexString((string)entry["payload"]!),
-                IsTcp: false));
+                IsTcp: (bool?)entry["tcp"] ?? false,
+                Sequence: (uint?)entry["seq"] ?? 0));
         }
         return packets;
     }
@@ -153,8 +163,16 @@ public sealed class PacketLog : IDisposable
         ["length"] = packet.Payload.Length,
     };
 
+    /// <summary>UDP always; TCP only when the server's end of the connection is a declared port, and not bare acknowledgements.</summary>
+    private bool MayWrite(IpPacket packet, int serverPort) => !packet.IsTcp || (packet.Payload.Length > 0 && _tcpPorts.Contains(serverPort));
+
     private void Write(JsonObject entry, IpPacket packet)
     {
+        if (packet.IsTcp)
+        {
+            entry["tcp"] = true;
+            entry["seq"] = packet.Sequence;
+        }
         entry["payload"] = Convert.ToHexStringLower(packet.Payload);
         WriteLine(entry);
         EntryCount++;

@@ -7,6 +7,7 @@
         <nav class="topnav" aria-label="@L["nav.main"]">
             <button id="nav-capture" class="@TopClass("capture")" aria-current="@Current(_page == "capture")" @onclick="@(() => Show("capture"))">@(Capturing ? L["nav.capturing"] : L["nav.capture"])</button>
             <button id="nav-records" class="@TopClass("records")" aria-current="@Current(_page == "records")" @onclick="@(() => Show("records"))">@L["nav.records"]</button>
+            <button id="nav-share" class="@TopClass("share")" aria-current="@Current(_page == "share")" @onclick="@(() => { _shareTarget = null; Show("share"); })">@L["nav.share"]</button>
             <button id="nav-settings" class="@TopClass("settings")" aria-current="@Current(_page == "settings")" @onclick="@(() => Show("settings"))">
                 @L["nav.settings"]
                 @if (State.UnmappedRewards.Count + State.UnsetEvents.Count > 0)
@@ -77,7 +78,10 @@
                 <SettingsView />
                 break;
             case "pool" when State.Game.FindPool(_pool ?? "") is { } pool:
-                <PoolView Pool="pool" EventId="@_event" />
+                <PoolView Pool="pool" EventId="@_event" OnShare="@OpenShare" />
+                break;
+            case "share":
+                <ShareView @key="_shareTarget" Target="_shareTarget" OnBack="@(_shareTarget is { } back ? () => OpenPool(back.PoolId, back.EventId) : default(Action?))" />
                 break;
             case var extraPage when extraPage.StartsWith("extra:") && Options.ExtraPages.FirstOrDefault(extra => "extra:" + extra.Id == extraPage) is { } extra:
                 <DynamicComponent Type="extra.Component" />
@@ -98,6 +102,7 @@
 
     private string StatusText => State.Status switch
     {
+        AppStatus.Capturing when State.ReadingScreen => L["status.readingScreen", State.ScreenPagesRead],
         AppStatus.Capturing => L["status.capturing", State.PacketCount.ToString("N0")],
         AppStatus.Stopping => L["status.stopping"],
         _ => L["status.idle"],
@@ -115,6 +120,14 @@
     {
         _page = page;
         _event = null;
+    }
+
+    private ShareTarget? _shareTarget;
+
+    private void OpenShare(ShareTarget target)
+    {
+        _shareTarget = target;
+        _page = "share";
     }
 
     private void OpenPool(string poolId, string? eventId)

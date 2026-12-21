@@ -15,8 +15,14 @@ public sealed class AppSettings
     /// <summary>The interface language, or null to follow Windows.</summary>
     public string? UiLanguage { get; set; }
 
-    /// <summary>Packet logs keep every UDP packet, not only recognized history traffic. For decoder development.</summary>
+    /// <summary>Packet logs keep all UDP and the game's declared TCP, not only recognized history traffic. For decoder development. The name predates TCP and stays so saved settings keep working.</summary>
     public bool RecordAllUdp { get; set; }
+
+    /// <summary>Save the whole game window as a PNG each time the screen reader keeps a page.</summary>
+    public bool SaveScreenshots { get; set; }
+
+    /// <summary>Chime when the screen reader has kept a page.</summary>
+    public bool ScreenSound { get; set; } = true;
 
     public static AppSettings Load(string folder)
     {

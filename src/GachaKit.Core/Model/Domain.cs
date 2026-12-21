@@ -12,6 +12,12 @@ namespace GachaKit.Model;
 /// <param name="BaseRate">The published chance of a top-rank reward on each pull. Zero leaves luck unscored.</param>
 /// <param name="RaisedRate">The published chance after <paramref name="RisesFrom"/> pulls without one.</param>
 /// <param name="PullsPerDraw">How many pulls the game makes at once at the least.</param>
+/// <param name="Ramp">
+/// For a chance that climbs a little more with each pull instead of jumping to <paramref name="RaisedRate"/>:
+/// from each step's pull on, every pull adds that step's amount to the one before, until the next step takes
+/// over. Overrides <paramref name="RaisedRate"/>. Set <paramref name="RisesFrom"/> as well, to the pull before
+/// the first step, for the pity meter.
+/// </param>
 public sealed record PityRule(
     int TopRankAt,
     int? LimitedAt = null,
@@ -20,7 +26,33 @@ public sealed record PityRule(
     int? SecondRankAt = null,
     double BaseRate = 0,
     double? RaisedRate = null,
-    int PullsPerDraw = 1);
+    int PullsPerDraw = 1,
+    IReadOnlyList<RampStep>? Ramp = null)
+{
+    /// <summary>The published chance of a top-rank reward on this pull since the last one, counted from 1.</summary>
+    public double RateAt(int pull)
+    {
+        if (pull >= TopRankAt)
+        {
+            return 1;
+        }
+        if (Ramp is { Count: > 0 } ramp)
+        {
+            var rate = BaseRate;
+            var steps = ramp.OrderBy(step => step.From).ToList();
+            for (var i = 0; i < steps.Count && pull >= steps[i].From; i++)
+            {
+                var last = i + 1 < steps.Count ? Math.Min(pull, steps[i + 1].From - 1) : pull;
+                rate += steps[i].PerPull * (last - steps[i].From + 1);
+            }
+            return Math.Min(rate, 1);
+        }
+        return RaisedRate is { } raised && pull > RisesFrom ? raised : BaseRate;
+    }
+}
+
+/// <summary>One stretch of a climbing chance: from pull <paramref name="From"/>, each pull adds <paramref name="PerPull"/>.</summary>
+public readonly record struct RampStep(int From, double PerPull);
 
 /// <summary>How UIDs number rows that share a timestamp.</summary>
 public enum OrdinalScope
@@ -30,6 +62,13 @@ public enum OrdinalScope
 
     /// <summary>Only consecutive rows with the same timestamp count up together; a repeat later starts again from zero.</summary>
     AdjacentOnly,
+
+    /// <summary>
+    /// A row is known by its timestamp, its reward and the rewards around it among rows with that timestamp,
+    /// not by its place. For histories read from the screen, where which page a row came from is a guess but
+    /// what surrounds it is not.
+    /// </summary>
+    Context,
 }
 
 /// <summary>One history the game shows separately, such as a standard or limited banner.</summary>
@@ -40,6 +79,10 @@ public enum OrdinalScope
 /// <param name="SharedPity">Pity carries over between events of this pool.</param>
 /// <param name="SubPools">Each sub-pool numbers its own pages from 1, as some games do for every box or wish.</param>
 /// <param name="CanAutoPage">The app may turn this history's pages by clicking the game window.</param>
+/// <param name="PullLimit">
+/// For a pool the game closes after so many pulls, such as a beginner's banner. Such a pool is shown only as
+/// pulls made of the limit and top-rank rewards won, without luck or pity.
+/// </param>
 public sealed record PoolDefinition(
     string Id,
     string FilePrefix,
@@ -48,7 +91,8 @@ public sealed record PoolDefinition(
     bool SharedPity = true,
     bool SubPools = false,
     OrdinalScope Ordinals = OrdinalScope.WholePool,
-    bool CanAutoPage = false)
+    bool CanAutoPage = false,
+    int? PullLimit = null)
 {
     public string LabelKey => $"pool.{Id}";
 }

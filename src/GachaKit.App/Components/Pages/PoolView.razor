@@ -5,7 +5,13 @@
         <h2>@State.PoolLabel(Pool)@(EventId is { } id ? $" · {State.EventName(id) ?? id}" : "")</h2>
         @if (History is { } exportable)
         {
-            <button class="ghost" @onclick="@(() => State.ExportCsv([exportable], Pool.FilePrefix))">@L["pool.exportCsv"]</button>
+            <div class="actions">
+                @if (OnShare.HasDelegate && exportable.Rows.Count > 0)
+                {
+                    <button class="ghost" id="pool-share" @onclick="@(() => OnShare.InvokeAsync(new ShareTarget(Pool.Id, EventId)))">@L["share.fromPool"]</button>
+                }
+                <button class="ghost" @onclick="@(() => State.ExportCsv([exportable], Pool.FilePrefix))">@L["pool.exportCsv"]</button>
+            </div>
         }
     </div>
 
@@ -20,6 +26,15 @@
         {
             <div class="alert">@warning.Reason</div>
         }
+        @if (Pool.PullLimit is { } limit)
+        {
+            <div class="stat-row">
+                <div class="stat"><span class="stat-label">@L["capped.pulled"]</span><span class="stat-value">@L["capped.ofLimit", analysis.TotalPulls, limit]</span></div>
+                <div class="stat"><span class="stat-label">@L["pool.topRankCount", State.Game.TopRank ?? ""]</span><span class="stat-value">@analysis.TopRankCount</span></div>
+            </div>
+        }
+        else
+        {
         <div class="stat-row">
             <div class="stat"><span class="stat-label">@L["pool.pulls"]</span><span class="stat-value">@analysis.TotalPulls.ToString("N0")</span></div>
             <div class="stat"><span class="stat-label">@L["pool.topRankCount", State.Game.TopRank ?? ""]</span><span class="stat-value">@analysis.TopRankCount</span></div>
@@ -44,6 +59,7 @@
                     <PityMeter Status="second" Label="@L["pity.secondRank", State.Game.SecondRank ?? ""]" />
                 }
             </div>
+        }
         }
 
         <div class="grid-2">
@@ -101,6 +117,10 @@
 
     [Parameter]
     public string? EventId { get; set; }
+
+    /// <summary>Opens the share page on this pool or event.</summary>
+    [Parameter]
+    public EventCallback<ShareTarget> OnShare { get; set; }
 
     private PoolHistory? History => State.History(Pool.Id);
 }

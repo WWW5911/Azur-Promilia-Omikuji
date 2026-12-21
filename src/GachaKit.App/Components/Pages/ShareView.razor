@@ -1,0 +1,199 @@
+@implements IDisposable
+@inject GachaAppState State
+@inject GachaShellOptions Options
+@inject IJSRuntime JS
+
+<section class="page" id="share">
+    <div class="page-head">
+        <h2>@L["share.title"]</h2>
+        @if (OnBack.HasDelegate)
+        {
+            <button class="ghost" id="share-back" @onclick="() => OnBack.InvokeAsync()">@L["share.back"]</button>
+        }
+    </div>
+
+    <div class="card share-controls">
+        <div class="segmented" role="group" aria-label="@L["share.templates"]">
+            @foreach (var (id, label) in Templates)
+            {
+                <button id="share-template-@id" class="@(_template == id ? "segment active" : "segment")" aria-pressed="@(_template == id)" @onclick="() => SetTemplate(id)">@label</button>
+            }
+        </div>
+        @if (_template != "overview")
+        {
+            <select id="share-pool" aria-label="@L["share.poolLabel"]" @bind="_selected">
+                @if (_template == "luck")
+                {
+                    <option value="@WholeAccount">@L["share.whole"]</option>
+                }
+                @foreach (var pool in State.Game.Pools)
+                {
+                    <optgroup label="@State.PoolLabel(pool)">
+                        <option value="@Key(new ShareTarget(pool.Id))">@L["share.all", State.PoolLabel(pool)]</option>
+                        @foreach (var group in EventsOf(pool))
+                        {
+                            <option value="@Key(new ShareTarget(pool.Id, group.Id))">@L["share.event", group.Name, group.Pulls]</option>
+                        }
+                    </optgroup>
+                }
+            </select>
+        }
+        @if (Options.ShareThemes.Count > 1)
+        {
+            <div class="segmented" role="group" aria-label="@L["share.themes"]">
+                @foreach (var theme in Options.ShareThemes)
+                {
+                    <button id="share-theme-@theme.Id" class="@(Theme == theme ? "segment active" : "segment")" aria-pressed="@(Theme == theme)" @onclick="() => _theme = theme.Id">@L[theme.LabelKey]</button>
+                }
+            </div>
+        }
+        @if (ShareCardBuilder.MaskUid(State.Account) is { } masked)
+        {
+            <label class="check" title="@L["share.uidTitle"]">
+                <input id="share-uid" type="checkbox" @bind="_showUid" />
+                <span>@L["share.uid", masked]</span>
+            </label>
+        }
+        <div class="actions">
+            <button id="share-save" class="primary" disabled="@_busy" @onclick="SaveAsync">@L["share.save"]</button>
+            @if (State.CopyImage is not null)
+            {
+                <button id="share-copy" class="ghost" disabled="@_busy" @onclick="CopyAsync">@L["share.copy"]</button>
+            }
+        </div>
+        @if (_message is { } message)
+        {
+            <p class="muted" id="share-message" role="status">
+                @message
+                @if (_savedFile)
+                {
+                    <button class="link" id="share-open" @onclick="@(() => State.OpenFolder(State.Folders.Exports))">@L["share.openFolder"]</button>
+                }
+            </p>
+        }
+    </div>
+
+    <div class="share-stage">
+        <canvas id="share-canvas" class="share-preview" @ref="_canvas" role="img" aria-label="@L["share.preview"]"></canvas>
+    </div>
+</section>
+
+@code {
+    private (string Id, string Label)[] Templates => [("overview", L["share.templateOverview"]), ("luck", L["share.templateLuck"]), ("pool", L["share.templatePool"])];
+
+    // Kept for the session, so moving between pages does not reset the chosen look.
+    private static string? _theme;
+
+    private const string WholeAccount = "|";
+
+    /// <summary>The text the canvas script draws, passed in so the image follows the interface language.</summary>
+    private const string CardTextPrefix = "card.";
+
+    /// <summary>A pool or event to start on, as when opened from a pool's page.</summary>
+    [Parameter]
+    public ShareTarget? Target { get; set; }
+
+    [Parameter]
+    public string StartTemplate { get; set; } = "pool";
+
+    [Parameter]
+    public EventCallback OnBack { get; set; }
+
+    private ElementReference _canvas;
+    private string _template = "overview";
+    private string _selected = WholeAccount;
+    private bool _showUid;
+    private bool _busy;
+    private bool _savedFile;
+    private string? _message;
+
+    private ShareTheme Theme => Options.ShareThemes.FirstOrDefault(theme => theme.Id == _theme) ?? Options.ShareThemes[0];
+
+    protected override void OnInitialized()
+    {
+        State.Changed += OnStateChanged;
+        if (Target is { } target)
+        {
+            _template = StartTemplate;
+            _selected = Key(target);
+        }
+    }
+
+    private static string Key(ShareTarget target) => $"{target.PoolId}|{target.EventId}";
+
+    /// <summary>Only the luck template has a whole account to show, so the single-pool one falls back to the first pool.</summary>
+    private void SetTemplate(string template)
+    {
+        _template = template;
+        if (template == "pool" && _selected == WholeAccount)
+        {
+            _selected = Key(new ShareTarget((State.Histories.FirstOrDefault()?.Pool ?? State.Game.Pools[0]).Id));
+        }
+    }
+
+    private ShareTarget? SelectedTarget
+    {
+        get
+        {
+            if (_selected == WholeAccount)
+            {
+                return null;
+            }
+            var parts = _selected.Split('|', 2);
+            return new ShareTarget(parts[0], parts[1].Length == 0 ? null : parts[1]);
+        }
+    }
+
+    private IReadOnlyList<EventGroup> EventsOf(PoolDefinition pool) =>
+        pool.HasEvents && State.History(pool.Id) is { } history ? State.EventsOf(history) : [];
+
+    private void OnStateChanged() => _ = InvokeAsync(StateHasChanged);
+
+    private ShareCard Card() => ShareCardBuilder.Build(State.Game, State.Histories, State.ShareFooter(Options.Title), State.DisplayName, State.UnsetEvents,
+        _showUid ? State.Account : null, State.EventName, SelectedTarget);
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        await JS.InvokeVoidAsync("gachakitShare.draw", _canvas, Card(), _template, Theme, _selected == WholeAccount, L.Section(CardTextPrefix));
+    }
+
+    private async Task<byte[]> ImageAsync() => Convert.FromBase64String(await JS.InvokeAsync<string>("gachakitShare.png", _canvas));
+
+    private string FileLabel => (_template, SelectedTarget) switch
+    {
+        ("overview", _) or (_, null) => _template,
+        ("luck", { } target) => $"luck_{ShareCardBuilder.FileLabel(target)}",
+        (_, { } target) => ShareCardBuilder.FileLabel(target),
+    };
+
+    private async Task SaveAsync()
+    {
+        _busy = true;
+        var path = State.SaveShareImage(await ImageAsync(), FileLabel);
+        _busy = false;
+        _savedFile = path is not null;
+        _message = path is null ? L["share.saveFailed"] : L["share.saved", Path.GetFileName(path)];
+    }
+
+    private async Task CopyAsync()
+    {
+        if (State.CopyImage is not { } copy)
+        {
+            return;
+        }
+        _busy = true;
+        _savedFile = false;
+        try
+        {
+            await copy(await ImageAsync());
+            _message = L["share.copied"];
+        }
+        catch (Exception exception) when (exception is System.Runtime.InteropServices.COMException or UnauthorizedAccessException or InvalidOperationException)
+        {
+            _message = L["share.copyFailed", exception.Message];
+        }
+        _busy = false;
+    }
+
+    public void Dispose() => State.Changed -= OnStateChanged;
+}

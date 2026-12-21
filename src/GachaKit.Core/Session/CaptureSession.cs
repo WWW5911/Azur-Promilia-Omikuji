@@ -1,3 +1,4 @@
+using GachaKit.Screen;
 using GachaKit.Model;
 
 namespace GachaKit.Session;
@@ -15,6 +16,7 @@ public sealed class CaptureSession(string localIp, GameDefinition game)
     private readonly List<PoolHistory> _superseded = [];
     private readonly Dictionary<string, int> _replies = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, int> _uidCandidates = [];
+    private readonly Dictionary<string, Timeline> _timelines = new(StringComparer.OrdinalIgnoreCase);
     private readonly object _gate = new();
     private string? _lastRequested;
 
@@ -88,6 +90,64 @@ public sealed class CaptureSession(string localIp, GameDefinition game)
         }
     }
 
+    /// <summary>
+    /// Adds a page read off the screen. Such pages are joined by pull time (<see cref="Timeline"/>), so the page
+    /// number only orders whole pages within one minute, and a page read twice adds nothing.
+    /// </summary>
+    /// <param name="page">The page number, as the screen shows it or the pager counted it; 1 is the newest page of the history.</param>
+    /// <param name="isLast">Whether the screen shows this is the last page. Unknown, only a short page is taken for the last.</param>
+    public void AddScreenPage(string poolId, int page, IReadOnlyList<PullRow> rows, string? userId = null, bool? isLast = null)
+    {
+        lock (_gate)
+        {
+            var pool = Game.Pool(poolId);
+            if (userId is { Length: > 0 })
+            {
+                _uidCandidates[userId] = _uidCandidates.GetValueOrDefault(userId) + 1;
+                UserUid = _uidCandidates.MaxBy(entry => entry.Value).Key;
+            }
+            if (!_timelines.TryGetValue(pool.Id, out var timeline))
+            {
+                timeline = new Timeline(Math.Max(1, Game.Protocol.RowsPerPage));
+                _timelines[pool.Id] = timeline;
+            }
+            var pageRows = rows.Select(row => row.Clone()).ToList();
+            pageRows.ForEach(row => row.PoolId = pool.Id);
+            // A short page is the last of the history: the game fills every page but the last.
+            timeline.Add(pageRows, page, isFirst: page == 1, isLast: isLast ?? pageRows.Count < Math.Max(1, Game.Protocol.RowsPerPage));
+            _replies[pool.Id] = _replies.GetValueOrDefault(pool.Id) + 1;
+            _lastRequested = pool.Id;
+        }
+    }
+
+    /// <summary>Screen rows of a pool held back until the page after them is read, for pools known by context.</summary>
+    public int PendingScreenRows(string poolId)
+    {
+        lock (_gate)
+        {
+            return _timelines.TryGetValue(poolId, out var timeline) && Game.FindPool(poolId) is { Ordinals: OrdinalScope.Context } ? timeline.PendingCount : 0;
+        }
+    }
+
+    /// <summary>
+    /// A timeline as the pages the assembler expects: full pages from 1, or from 2 when the history's first page
+    /// was never read, which marks the capture partial so it is not merged.
+    /// </summary>
+    private IEnumerable<CapturedPage> TimelinePages(string poolId, Timeline timeline)
+    {
+        var perPage = Math.Max(1, Game.Protocol.RowsPerPage);
+        // Everything read is kept, even a minute whose older rows lie on a page not read yet: saving merges such a
+        // minute by its row count, so reading the rest later replaces it rather than adding to it.
+        var rows = timeline.Rows;
+        var first = timeline.HasTop ? 1 : 2;
+        for (var start = 0; start < rows.Count; start += perPage)
+        {
+            var pageRows = rows.Skip(start).Take(perPage).Select(row => row.Clone()).ToList();
+            var content = string.Join('\n', pageRows.Select(row => $"{row.TimestampKey}|{row.RewardId}|{row.Quantity}"));
+            yield return new CapturedPage(poolId, first + (start / perPage), pageRows, null, content);
+        }
+    }
+
     public IReadOnlyList<string> PoolsSeen()
     {
         lock (_gate)
@@ -120,7 +180,7 @@ public sealed class CaptureSession(string localIp, GameDefinition game)
     {
         lock (_gate)
         {
-            return _pages.Select(page => page.PoolId).Distinct(StringComparer.OrdinalIgnoreCase)
+            return _pages.Select(page => page.PoolId).Concat(_timelines.Keys).Distinct(StringComparer.OrdinalIgnoreCase)
                 .Select(id => HistoryAssembler.Build(Game, Game.Pool(id), OfPool(id).ToList()))
                 .ToList();
         }
@@ -138,7 +198,9 @@ public sealed class CaptureSession(string localIp, GameDefinition game)
     }
 
     private IEnumerable<CapturedPage> OfPool(string poolId) =>
-        _pages.Where(page => page.PoolId.Equals(poolId, StringComparison.OrdinalIgnoreCase));
+        _timelines.TryGetValue(poolId, out var timeline)
+            ? TimelinePages(Game.Pool(poolId).Id, timeline)
+            : _pages.Where(page => page.PoolId.Equals(poolId, StringComparison.OrdinalIgnoreCase));
 
     private void Queue(IpPacket packet, PageRequest request)
     {

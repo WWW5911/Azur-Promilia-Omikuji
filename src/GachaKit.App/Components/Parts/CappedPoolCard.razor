@@ -1,0 +1,39 @@
+@inject GachaAppState State
+
+@* A pool the game closes after a few pulls: how many of them are used, and what they brought. *@
+<article class="card pool-card capped" @onclick="OnOpen">
+    <header class="card-head">
+        <h3>@State.PoolLabel(Pool)</h3>
+        @if (Pulled >= Limit)
+        {
+            <span class="tag">@L["capped.done"]</span>
+        }
+    </header>
+    <div class="capped-line">
+        <span>@L["capped.pulled"]</span>
+        <strong>@L["capped.ofLimit", Pulled, Limit]</strong>
+    </div>
+    <div class="pity-bar" role="progressbar" aria-valuemin="0" aria-valuemax="@Limit" aria-valuenow="@Pulled">
+        <span style="width: @((Math.Min(1.0, Limit == 0 ? 0 : (double)Pulled / Limit) * 100).ToString("0.#", CultureInfo.InvariantCulture))%"></span>
+    </div>
+    <div class="capped-line">
+        <span>@L["pool.topRankCount", State.Game.TopRank ?? ""]</span>
+        <strong>@(Analysis?.TopRankCount ?? 0)</strong>
+    </div>
+</article>
+
+@code {
+    [Parameter, EditorRequired]
+    public PoolDefinition Pool { get; set; } = null!;
+
+    /// <summary>Null before the pool's first pull.</summary>
+    [Parameter]
+    public PoolAnalysis? Analysis { get; set; }
+
+    [Parameter]
+    public EventCallback OnOpen { get; set; }
+
+    private int Limit => Pool.PullLimit ?? 0;
+
+    private int Pulled => Analysis?.TotalPulls ?? 0;
+}

@@ -183,4 +183,40 @@ public sealed class StorageAndMappingTests : IDisposable
         Assert.Equal(packets.Count, replayed.Count);
         Assert.Equal(packets.Select(packet => Convert.ToHexString(packet.Payload)), replayed.Select(packet => Convert.ToHexString(packet.Payload)));
     }
+
+    [Fact]
+    public void APacketLogKeepsTcpOnlyOnTheDeclaredPorts()
+    {
+        using var buffer = new MemoryStream();
+        using (var log = new PacketLog(buffer, "test", "test", PacketLogMode.AllTraffic, tcpPorts: [10012]))
+        {
+            log.Outbound(new IpPacket("10.0.0.2", "1.2.3.4", 50000, 10012, [1, 2], IsTcp: true, Sequence: 7));
+            log.Outbound(new IpPacket("10.0.0.2", "1.2.3.4", 50001, 443, [3, 4], IsTcp: true, Sequence: 8));
+            Assert.True(log.FollowsRequest(new IpPacket("1.2.3.4", "10.0.0.2", 10012, 50000, [5], IsTcp: true, Sequence: 9)));
+            Assert.False(log.FollowsRequest(new IpPacket("1.2.3.4", "10.0.0.2", 443, 50001, [6], IsTcp: true)));
+            log.Outbound(new IpPacket("10.0.0.2", "1.2.3.4", 50002, 9000, [7], IsTcp: false));
+        }
+        using var reader = new StreamReader(new MemoryStream(buffer.ToArray()));
+
+        var replayed = PacketLog.Read(reader);
+
+        Assert.Equal(2, replayed.Count);
+        Assert.True(replayed[0].IsTcp);
+        Assert.Equal(7u, replayed[0].Sequence);
+        Assert.Equal(10012, replayed[0].DstPort);
+        Assert.False(replayed[1].IsTcp);
+    }
+
+    [Fact]
+    public void APacketLogWithoutDeclaredPortsKeepsNoTcp()
+    {
+        using var buffer = new MemoryStream();
+        using (var log = new PacketLog(buffer, "test", "test", PacketLogMode.AllTraffic))
+        {
+            log.Outbound(new IpPacket("10.0.0.2", "1.2.3.4", 50000, 10012, [1, 2], IsTcp: true));
+        }
+        using var reader = new StreamReader(new MemoryStream(buffer.ToArray()));
+
+        Assert.Empty(PacketLog.Read(reader));
+    }
 }

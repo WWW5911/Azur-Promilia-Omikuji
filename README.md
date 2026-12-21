@@ -16,9 +16,13 @@ samples/
   DemoGame.App       範例遊戲的 exe（MAUI）
   DemoGame.Simulator 產生模擬封包紀錄，沒有遊戲也能測試
   demo_packets.jsonl 產生好的模擬封包紀錄
+games/
+  AzurPromilia       藍色星原：旅謠：卡池規則和 TCP 連接埠，封包解碼還沒寫
+  AzurPromilia.App   Azur Promilia Omikuji（AzurPromiliaOmikuji.exe），藍色星原的紀錄工具，以藍花楹為主題
 tests/
   GachaKit.Core.Tests  核心邏輯，用 DemoGame 的封包測試
   GachaKit.App.Tests   app 狀態和介面渲染（bUnit）
+  AzurPromilia.Tests   藍色星原的保底機率和介面文字
 ```
 
 ## 先看範例
@@ -59,7 +63,7 @@ public sealed class MyGame : GameDefinition
 }
 ```
 
-- **卡池 `PoolDefinition`**：`PityRule` 寫遊戲公告的保底和機率；`BaseRate` 是 0 時只統計、不判定運氣。限定池有「歪了下次必中」時用 `LimitedAt` 和 `LimitedChance`。卡池分活動時設 `HasEvents`，每個盒子各自從第 1 頁編號時設 `SubPools`。
+- **卡池 `PoolDefinition`**：`PityRule` 寫遊戲公告的保底和機率；機率每抽往上加、而且分好幾段時用 `Ramp`（例如 `[new RampStep(71, 0.02), new RampStep(81, 0.08)]`）；`BaseRate` 是 0 時只統計、不判定運氣。限定池有「歪了下次必中」時用 `LimitedAt` 和 `LimitedChance`。卡池分活動時設 `HasEvents`，每個盒子各自從第 1 頁編號時設 `SubPools`。
 - **關注類別 `RewardCategory`**：玩家在意的大獎。`IsTopRank` 的類別用來計算出貨間隔和保底，`IsLimited` 用來計算限定保底。`LimitedVariant` 和 `BaseVariant` 讓同一個角色在自己的活動算限定、在別的活動算一般。
 - **`Ranks`**：稀有度由高到低，預設 S、A、B。
 - **`InferRewardType`、`InferCategory`**：遊戲出了對應表還沒收錄的新獎勵時，依 ID 格式和稀有度推測類別，新角色不用等人補表也會算進保底。
@@ -88,7 +92,28 @@ TCP 協定可以用 `TcpStreamReassembler` 依序號組回資料流。
 3. `debug_packets` 資料夾會有一份 `.jsonl`，每行是一個封包和它的十六進位內容。找出翻頁時送出的請求和收到的回應。
 4. 寫好解碼器後，用 **重播封包紀錄** 反覆測試，不用每次開遊戲。測試也可以直接讀這份紀錄（`PacketLog.Read`）。
 
-TCP 封包常有登入資訊，所以一律不記錄。
+TCP 封包常有登入資訊，所以預設不記錄。遊戲走 TCP 時，在 `GameDefinition.LoggedTcpPorts` 列出遊戲伺服器的連接埠（不要列 443 這類網頁連接埠），記錄時就只會多記這些連接埠上有內容的 TCP，重播時會帶回序號，可以交給 `TcpStreamReassembler`。
+
+### 3b. 讀取畫面：`IHistoryScreen`
+
+封包加密、解不開的遊戲，可以改成讀取畫面：玩家自己翻歷史紀錄，app 每 0.2 秒擷取遊戲視窗（只在遊戲位於最前面時），表格停下來而且是沒看過的頁面時，才用 Windows 內建的文字辨識（OCR）讀取。不需要系統管理員權限，也不會操作遊戲。
+
+在 `GameDefinition.Screen` 回傳一個 `IHistoryScreen`：
+
+| 成員 | 做什麼 |
+| --- | --- |
+| `ProcessName` | 遊戲的程序名稱 |
+| `TextLanguages` | OCR 語言，例如 `zh-Hant-TW` |
+| `Locate` | 不用 OCR，只看像素：現在是不是歷史紀錄畫面、哪個卡池，並回傳表格的縮圖 |
+| `ReadRowsAsync` | 讀這一頁的紀錄；有欄位沒把握就回傳 null，app 會在下一張畫面重讀 |
+| `ReadUserIdAsync` | 可選，讀畫面上的 UID |
+
+- **認頁**：靠表格縮圖（`ScreenThumbnail`），不靠 OCR。`ScreenPager` 依翻閱順序編頁碼：沒看過的表格就是下一頁，看過的就是那一頁，換卡池從第 1 頁重算。
+- **位置**：依某個設計解析度量測，用 `ScreenLayout` 換算到實際視窗大小。
+- **辨識**：Windows OCR 對短字串不穩定，同一格要用不同放大倍率、要不要二值化各讀幾次，再投票。`games/AzurPromilia/AzurPromiliaScreen.cs` 是完整的例子：名稱看顏色判斷星級，時間要符合格式才採用。
+- **測試**：**設定 → 開發者工具 → 讀取截圖** 可以拿存下來的截圖測試讀取結果。
+- **辨識引擎**：優先用 PaddleOCR 的 PP-OCRv5 文字行辨識模型，透過 ONNX Runtime 跑，有 DirectML 時用 GPU，否則用 CPU。它讀得準，每格讀一次就夠，一頁的格子會合成一批一次送進模型。模型載不起來，或遊戲語言不是中文、英文、日文時，才退回 Windows OCR，並改用多種設定投票。
+- **模型**：`GachaKit.Screen.Windows` 建置時用 curl 從 ModelScope 下載 RapidOCR 轉好的 ONNX 模型，核對 SHA256 後嵌入，所以 repo 裡不放這個檔案，執行時也不用連網。下載失敗時建置照樣完成，只是那份 exe 會用 Windows OCR。模型來自 [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR)，ONNX 版來自 [RapidOCR](https://github.com/RapidAI/RapidOCR)，兩者都是 Apache-2.0 授權。
 
 ### 4. 對應表和介面文字
 

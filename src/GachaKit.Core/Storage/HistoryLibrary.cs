@@ -92,10 +92,17 @@ public sealed class HistoryLibrary(string folder, GameDefinition game)
         var existing = account.Rows.GetValueOrDefault(poolId) ?? [];
         var saved = existing.Select(row => row.Timestamp).ToHashSet(StringComparer.Ordinal);
         var accepted = rows.Where(row => !row.Unverified || !saved.Contains(row.Timestamp)).Select(row => row.Clone()).ToList();
+        var existingPerSecond = existing.GroupBy(row => row.Timestamp).ToDictionary(group => group.Key, group => group.Count());
+        if (Game.FindPool(poolId) is { Ordinals: OrdinalScope.Context })
+        {
+            // Rows known by their neighbours change UIDs with the group they sit in, so a group read only in part
+            // would sit beside the saved whole as rows of its own. A shorter reading of a saved group adds nothing.
+            var arriving = accepted.GroupBy(row => row.Timestamp).ToDictionary(group => group.Key, group => group.Count());
+            accepted = accepted.Where(row => arriving[row.Timestamp] >= existingPerSecond.GetValueOrDefault(row.Timestamp)).ToList();
+        }
         KeepKnownEvents(accepted, existing);
         var incoming = accepted.Select(row => row.Uid).ToHashSet();
         var incomingPerSecond = accepted.GroupBy(row => row.Timestamp).ToDictionary(group => group.Key, group => group.Count());
-        var existingPerSecond = existing.GroupBy(row => row.Timestamp).ToDictionary(group => group.Key, group => group.Count());
         // Regrouping a batch split across pages changes its UIDs, so rows from a second the
         // new data fully covers are replaced. Fewer new rows may be a cut-off scan, so those stay.
         bool IsReplaced(PullRow row) =>

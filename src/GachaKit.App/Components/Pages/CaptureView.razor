@@ -4,7 +4,59 @@
 <section class="page">
     <div class="page-head"><h2>@L["nav.capture"]</h2></div>
 
-    <div class="card">
+    @if (State.Game.Screen is not null)
+    {
+        <div class="card" id="screen-card">
+            <h3>@L["screen.title"]</h3>
+            @if (State.CanReadScreen)
+            {
+                <ol class="steps">
+                    <li>@L["screen.step1"]</li>
+                    <li>@L["screen.step2"]</li>
+                    <li>@L["screen.step3"]</li>
+                </ol>
+                @if (Options.CaptureHintKey is { } screenHint && L[screenHint] != screenHint && State.ScreenOnly)
+                {
+                    <p class="muted">@L[screenHint]</p>
+                }
+                @if (State.TextRecognizer is { } recognizer)
+                {
+                    <p class="muted">@L["screen.engine", recognizer.Name]</p>
+                }
+                <label class="check">
+                    <input type="checkbox" checked="@State.ScreenSound" @onchange="@(change => State.SetScreenSound(change.Value is true))" />
+                    <span>@L["screen.sound"]</span>
+                </label>
+                <div class="actions">
+                    @if (State.Status == AppStatus.Idle)
+                    {
+                        <button class="primary" id="screen-start" @onclick="State.StartScreenReading">@L["screen.start"]</button>
+                    }
+                    else if (State.ReadingScreen)
+                    {
+                        <button class="primary" id="screen-stop" disabled="@(State.Status == AppStatus.Stopping)" @onclick="State.StopAsync">@L["capture.stop"]</button>
+                    }
+                </div>
+                @if (State.ReadingScreen && State.ScreenStatus is { } status)
+                {
+                    <p class="muted">@status</p>
+                }
+            }
+            else
+            {
+                <p class="muted">@L["screen.unavailable"]</p>
+            }
+        </div>
+        @if (State.ReadingScreen || State.ScreenOnly)
+        {
+            <div class="stat-row">
+                <div class="stat"><span class="stat-label">@L["screen.pages"]</span><span class="stat-value">@State.ScreenPagesRead.ToString("N0")</span></div>
+            </div>
+        }
+    }
+
+    <details class="card packet-card" open="@(!State.ScreenOnly)">
+        <summary><h3>@L[State.ScreenOnly ? "capture.packetSection" : "nav.capture"]</h3></summary>
         <ol class="steps">
             <li>@L["capture.step1"]</li>
             <li>@L["capture.step2"]</li>
@@ -44,7 +96,7 @@
             {
                 <button class="primary" id="capture-start" disabled="@(_address is null)" @onclick="Start">@L["capture.start"]</button>
             }
-            else
+            else if (!State.ReadingScreen)
             {
                 <button class="primary" id="capture-stop" disabled="@(State.Status == AppStatus.Stopping)" @onclick="State.StopAsync">@L["capture.stop"]</button>
             }
@@ -66,13 +118,12 @@
         {
             <p class="muted">@paging</p>
         }
-    </div>
-
-    <div class="stat-row">
+        <div class="stat-row">
         <div class="stat"><span class="stat-label">@L["capture.packets"]</span><span class="stat-value">@State.PacketCount.ToString("N0")</span></div>
         <div class="stat"><span class="stat-label">@L["capture.inbound"]</span><span class="stat-value">@State.InboundCount.ToString("N0")</span></div>
         <div class="stat"><span class="stat-label">@L["capture.outbound"]</span><span class="stat-value">@State.OutboundCount.ToString("N0")</span></div>
-    </div>
+        </div>
+    </details>
 
     <div class="card">
         <h3>@L["capture.activity"]</h3>
@@ -92,6 +143,12 @@
     {
         _addresses = LocalAddresses.List();
         _address = LocalAddresses.Preferred() ?? _addresses.FirstOrDefault()?.Ip;
+        if (State.LastCaptureChoices is { } last)
+        {
+            _address = _addresses.Any(address => address.Ip == last.LocalIp) ? last.LocalIp : _address;
+            _backend = last.Backend;
+            _record = last.RecordPackets;
+        }
     }
 
     private void Start()

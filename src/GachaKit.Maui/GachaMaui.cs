@@ -1,6 +1,8 @@
 using GachaKit.App.Components;
 using GachaKit.App.Services;
 using GachaKit.Model;
+using GachaKit.Screen;
+using GachaKit.Screen.Windows;
 using GachaKit.Windows;
 using Microsoft.AspNetCore.Components.WebView.Maui;
 using Microsoft.Extensions.DependencyInjection;
@@ -34,9 +36,37 @@ public static class GachaMaui
         builder.Services.AddSingleton(_ => new GachaAppState(game)
         {
             QuitApp = () => MainThread.BeginInvokeOnMainThread(() => Application.Current?.Quit()),
+            WindowCapture = game.Screen is null ? null : new WindowCapture(),
+            TextRecognizer = game.Screen is { } screen ? ChooseRecognizer(screen) : null,
+            PageCue = game.Screen is null ? null : new PageCue(options.PageKeptSound, options.PageFailedSound),
+            CopyImage = CopyImageAsync,
         });
         return builder;
     }
+
+    /// <summary>
+    /// PaddleOCR, on the GPU where it can run, for the languages it reads; otherwise, or when it cannot load,
+    /// Windows OCR for the game's language.
+    /// </summary>
+    private static ITextRecognizer? ChooseRecognizer(IHistoryScreen screen)
+    {
+        var paddleReads = screen.TextLanguages.Any(tag => tag.StartsWith("zh", StringComparison.OrdinalIgnoreCase)
+            || tag.StartsWith("en", StringComparison.OrdinalIgnoreCase) || tag.StartsWith("ja", StringComparison.OrdinalIgnoreCase));
+        return (paddleReads ? PaddleTextRecognizer.Create(PaddleTextRecognizer.BuiltInModel()) : null)
+            ?? (ITextRecognizer?)WindowsTextRecognizer.Create([.. screen.TextLanguages]);
+    }
+
+    /// <summary>Puts a PNG on the Windows clipboard, as share images are pasted into chats.</summary>
+    private static Task CopyImageAsync(byte[] image) => MainThread.InvokeOnMainThreadAsync(async () =>
+    {
+        var stream = new global::Windows.Storage.Streams.InMemoryRandomAccessStream();
+        await stream.WriteAsync(System.Runtime.InteropServices.WindowsRuntime.WindowsRuntimeBufferExtensions.AsBuffer(image));
+        stream.Seek(0);
+        var package = new global::Windows.ApplicationModel.DataTransfer.DataPackage();
+        package.SetBitmap(global::Windows.Storage.Streams.RandomAccessStreamReference.CreateFromStream(stream));
+        global::Windows.ApplicationModel.DataTransfer.Clipboard.SetContent(package);
+        global::Windows.ApplicationModel.DataTransfer.Clipboard.Flush();
+    });
 }
 
 /// <summary>The one page of the app: a web view showing the shared shell.</summary>

@@ -226,9 +226,7 @@ public static class LuckModel
         var alive = 1.0;
         for (var pull = 1; pull <= rule.TopRankAt; pull++)
         {
-            var rate = pull == rule.TopRankAt ? 1
-                : rule.RaisedRate is { } raised && pull > rule.RisesFrom ? raised
-                : rule.BaseRate;
+            var rate = rule.RateAt(pull);
             pmf[pull - 1] = alive * rate;
             alive *= 1 - rate;
         }

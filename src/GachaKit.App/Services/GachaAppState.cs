@@ -27,6 +27,7 @@ public sealed record AppFolders(string Base)
     public string Locales => Path.Combine(Base, "locales");
     public string Exports => Path.Combine(Base, "exports");
     public string PacketLogs => Path.Combine(Base, PacketLog.FolderName);
+    public string Screenshots => Path.Combine(Base, "screenshots");
 
     public static AppFolders BesideExe() => new(Path.GetDirectoryName(Environment.ProcessPath) ?? AppContext.BaseDirectory);
 }
@@ -35,7 +36,7 @@ public sealed record AppFolders(string Base)
 /// Everything the pages show and do, for any game: capture, merging into saved history, mappings, settings
 /// and auto paging. One instance lives for the whole app.
 /// </summary>
-public sealed class GachaAppState : IDisposable
+public sealed partial class GachaAppState : IDisposable
 {
     private const int MaxActivityLines = 200;
     private static readonly TimeSpan RefreshInterval = TimeSpan.FromMilliseconds(400);
@@ -163,12 +164,19 @@ public sealed class GachaAppState : IDisposable
 
     // ----- Capture -----
 
+    /// <summary>
+    /// The choices of the last capture asked for, so the capture page shows them again, as after the restart
+    /// that elevation needs.
+    /// </summary>
+    public (string LocalIp, CaptureBackendKind Backend, bool RecordPackets)? LastCaptureChoices { get; internal set; }
+
     public void Start(string localIp, CaptureBackendKind backend, bool recordPackets = false)
     {
         if (Status != AppStatus.Idle)
         {
             return;
         }
+        LastCaptureChoices = (localIp, backend, recordPackets);
         BeginSession();
         IPacketCapture capture;
         try
@@ -201,7 +209,7 @@ public sealed class GachaAppState : IDisposable
         Log(L["app.captureStarted", capture.Name, capture.Detail]);
         if (recordPackets)
         {
-            OpenPacketLog(session, capture.Name, _settings.RecordAllUdp ? PacketLogMode.AllUdp : PacketLogMode.HistoryOnly);
+            OpenPacketLog(session, capture.Name, _settings.RecordAllUdp || !Game.Protocol.RecognizesHistory ? PacketLogMode.AllTraffic : PacketLogMode.HistoryOnly);
         }
         _cancellation = new CancellationTokenSource();
         var token = _cancellation.Token;
@@ -391,6 +399,31 @@ public sealed class GachaAppState : IDisposable
         }
     }
 
+    /// <summary>Copies a PNG to the clipboard. Set by the Windows shell; null where the app cannot.</summary>
+    public Func<byte[], Task>? CopyImage { get; init; }
+
+    /// <summary>Saves a share image to the exports folder. Returns the file, or null when it could not be written.</summary>
+    public string? SaveShareImage(byte[] image, string label)
+    {
+        try
+        {
+            Directory.CreateDirectory(Folders.Exports);
+            var path = Path.Combine(Folders.Exports, $"{Game.Id}_share_{label}_{DateTime.Now:yyyyMMdd_HHmmss}.png");
+            File.WriteAllBytes(path, image);
+            Log(L["app.shareSaved", path]);
+            return path;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            Fail(L["app.shareFailed", exception.Message]);
+            return null;
+        }
+    }
+
+    /// <summary>The corner line of share images: the app, its version and today.</summary>
+    public string ShareFooter(string? title) =>
+        $"{title ?? Game.Name} {GachaKit.Storage.HistoryFile.FrameworkVersion}・{DateTime.Now:yyyy-MM-dd}";
+
     public void OpenFolder(string folder)
     {
         Directory.CreateDirectory(folder);
@@ -561,8 +594,8 @@ public sealed class GachaAppState : IDisposable
     {
         try
         {
-            session.Log = PacketLog.Create(Folders.PacketLogs, Game.Id, captureName, mode);
-            Log(L["app.packetLogStarted", session.Log.Path]);
+            session.Log = PacketLog.Create(Folders.PacketLogs, Game.Id, captureName, mode, Game.LoggedTcpPorts);
+            Log(L[mode == PacketLogMode.AllTraffic ? "app.packetLogStartedAll" : "app.packetLogStarted", session.Log.Path]);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {

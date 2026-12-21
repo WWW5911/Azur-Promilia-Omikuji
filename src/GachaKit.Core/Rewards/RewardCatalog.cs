@@ -73,23 +73,20 @@ public sealed class RewardCatalog
 
     /// <summary>A reward with no row is still sorted by its ID, so a new reward counts before anyone maps it.</summary>
     /// <param name="rank">The rank the game sent, which helps sort a reward the table does not have.</param>
-    public string CategoryOf(string rewardId, string? rank = null)
-    {
-        if (Find(rewardId) is { } known)
-        {
-            return known.CategoryId;
-        }
-        var type = Game.InferRewardType(rewardId);
-        return Game.InferCategory(rewardId, rank, type);
-    }
+    public string CategoryOf(string rewardId, string? rank = null) => BaseCategory(rewardId, rank, null);
+
+    /// <param name="type">The kind of reward the game showed, for a game whose IDs do not tell it.</param>
+    private string BaseCategory(string rewardId, string? rank, string? type) =>
+        Find(rewardId) is { } known ? known.CategoryId
+        : Game.InferCategory(rewardId, rank, type is { Length: > 0 } ? type : Game.InferRewardType(rewardId));
 
     /// <summary>
     /// The reward's category on one event. An event with a featured list decides what is limited there: its
     /// featured reward is limited however it is mapped, and a reward marked limited elsewhere is ordinary.
     /// </summary>
-    public string CategoryOf(string rewardId, string? eventId, string? rank)
+    public string CategoryOf(string rewardId, string? eventId, string? rank, string? type = null)
     {
-        var category = Game.Category(CategoryOf(rewardId, rank));
+        var category = Game.Category(BaseCategory(rewardId, rank, type));
         if (eventId is null || FindEvent(eventId) is not { Featured.Count: > 0 } featured)
         {
             return category.Id;
@@ -110,7 +107,7 @@ public sealed class RewardCatalog
         row.RewardName = meta?.Localized(Languages.English) ?? "";
         row.Rank = meta?.Rank ?? row.Rank;
         row.RewardType = meta?.Type is { Length: > 0 } type ? type : row.RewardType.Length > 0 ? row.RewardType : Game.InferRewardType(row.RewardId);
-        row.CategoryId = CategoryOf(row.RewardId, row.EventId, row.Rank);
+        row.CategoryId = CategoryOf(row.RewardId, row.EventId, row.Rank, row.RewardType);
     }
 
     /// <summary>Builds a catalog, reporting bad rows in <paramref name="issues"/> instead of failing on them.</summary>

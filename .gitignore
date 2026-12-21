@@ -4,3 +4,9 @@ obj/
 .vs/
 publish/
 dist/
+
+# Screenshots for the release demo. They show the account UID, so they stay out of git.
+media/
+
+# Packet research notes: they hold server addresses and connection identifiers.
+games/AzurPromilia/PROTOCOL.md

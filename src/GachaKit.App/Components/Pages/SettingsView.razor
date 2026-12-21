@@ -129,6 +129,20 @@
             </label>
             <button class="ghost" @onclick="@(() => State.OpenFolder(State.Folders.PacketLogs))">@L["settings.packetFolder"]</button>
         </div>
+        @if (State.CanReadScreen)
+        {
+            <label class="check">
+                <input type="checkbox" checked="@State.SaveScreenshots" @onchange="@(change => State.SetSaveScreenshots(change.Value is true))" />
+                <span>@L["settings.saveScreenshots"]</span>
+            </label>
+            <button class="ghost" @onclick="@(() => State.OpenFolder(State.Folders.Screenshots))">@L["settings.screenshotFolder"]</button>
+            <div class="form-row">
+                <label>
+                    <span>@L["settings.readScreenshot"]</span>
+                    <InputFile accept=".png,.jpg,.jpeg,.bmp" OnChange="ReadScreenshot" disabled="@(State.Status != AppStatus.Idle)" />
+                </label>
+            </div>
+        }
     </details>
 </section>
 
@@ -162,6 +176,27 @@
     {
         State.SaveReward(rewardId, draft.Rank, draft.Category, draft.Name);
         _drafts.Remove(rewardId);
+    }
+
+    private const long MaxScreenshotBytes = 64 * 1024 * 1024;
+
+    private async Task ReadScreenshot(InputFileChangeEventArgs change)
+    {
+        var folder = Path.Combine(Path.GetTempPath(), "gachakit-screenshots");
+        Directory.CreateDirectory(folder);
+        var path = Path.Combine(folder, $"{Guid.NewGuid():N}{Path.GetExtension(change.File.Name)}");
+        try
+        {
+            await using (var output = File.Create(path))
+            {
+                await change.File.OpenReadStream(MaxScreenshotBytes).CopyToAsync(output);
+            }
+            await State.ReadScreenshotAsync(path);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
     }
 
     private async Task Replay(InputFileChangeEventArgs change)

@@ -19,6 +19,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\GachaKit.App\GachaKit.App.csproj" />
+    <ProjectReference Include="..\GachaKit.Screen.Windows\GachaKit.Screen.Windows.csproj" />
   </ItemGroup>
 
 </Project>

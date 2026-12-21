@@ -57,8 +57,35 @@ public static class HistoryAssembler
         return Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(source)))[..32];
     }
 
+    /// <summary>How many rows on each side of a row, among rows with its timestamp, make up its context.</summary>
+    public const int ContextReach = 2;
+
+    /// <summary>A UID from a row's context rather than its ordinal.</summary>
+    public static string MakeUid(string gameId, string poolId, string? subPool, string timestampKey, string context)
+    {
+        var source = string.Join('|', gameId, poolId, subPool ?? "", timestampKey, "ctx", context);
+        return Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(source)))[..32];
+    }
+
+    /// <summary>
+    /// The row's reward and those up to <see cref="ContextReach"/> rows before and after it among consecutive rows
+    /// with its timestamp. ^ and $ mark the ends of that group, so a group of one is told from a longer one.
+    /// </summary>
+    public static string ContextOf(IReadOnlyList<PullRow> group, int index)
+    {
+        static string Name(PullRow row) => $"{row.RewardId}/{row.Rank}";
+        var before = Enumerable.Range(1, ContextReach).Select(step => index - step >= 0 ? Name(group[index - step]) : index - step == -1 ? "^" : "").Reverse();
+        var after = Enumerable.Range(1, ContextReach).Select(step => index + step < group.Count ? Name(group[index + step]) : index + step == group.Count ? "$" : "");
+        return $"{string.Join(",", before)}[{Name(group[index])}]{string.Join(",", after)}";
+    }
+
     public static void AssignUids(GameDefinition game, PoolDefinition pool, List<PullRow> rows)
     {
+        if (pool.Ordinals == OrdinalScope.Context)
+        {
+            AssignContextUids(game, pool, rows);
+            return;
+        }
         var seen = new Dictionary<(string?, string), int>();
         (string?, string)? previous = null;
         foreach (var row in rows)
@@ -73,6 +100,30 @@ public static class HistoryAssembler
             row.Ordinal = ordinal;
             row.Uid = MakeUid(game.Id, pool.Id, row.SubPool, row.TimestampKey, ordinal);
             previous = key;
+        }
+    }
+
+    private static void AssignContextUids(GameDefinition game, PoolDefinition pool, List<PullRow> rows)
+    {
+        for (var start = 0; start < rows.Count;)
+        {
+            var end = start;
+            while (end < rows.Count && rows[end].TimestampKey == rows[start].TimestampKey && rows[end].SubPool == rows[start].SubPool)
+            {
+                end++;
+            }
+            var group = rows.GetRange(start, end - start);
+            var repeats = new Dictionary<string, int>();
+            for (var i = 0; i < group.Count; i++)
+            {
+                var context = ContextOf(group, i);
+                // Identical contexts are possible only in a long run of one reward; count them apart.
+                var repeat = repeats.GetValueOrDefault(context);
+                repeats[context] = repeat + 1;
+                group[i].Ordinal = i;
+                group[i].Uid = MakeUid(game.Id, pool.Id, group[i].SubPool, group[i].TimestampKey, repeat == 0 ? context : $"{context}#{repeat}");
+            }
+            start = end;
         }
     }
 

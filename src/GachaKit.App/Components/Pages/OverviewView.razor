@@ -36,7 +36,13 @@
         </div>
 
         <div class="cards">
-            @foreach (var (history, analysis) in analyses)
+            @foreach (var pool in State.Game.Pools.Where(pool => pool.PullLimit is not null))
+            {
+                // A capped pool is shown even before its first pull, so the pulls left are always in view.
+                var entry = analyses.FirstOrDefault(item => item.History.Pool.Id == pool.Id);
+                <CappedPoolCard Pool="pool" Analysis="entry.Analysis" OnOpen="@(() => OnOpenPool.InvokeAsync(pool.Id))" />
+            }
+            @foreach (var (history, analysis) in analyses.Where(item => item.History.Pool.PullLimit is null))
             {
                 <article class="card pool-card" @onclick="@(() => OnOpenPool.InvokeAsync(history.Pool.Id))">
                     <header class="card-head">

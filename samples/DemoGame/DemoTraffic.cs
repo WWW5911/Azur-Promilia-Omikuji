@@ -52,7 +52,7 @@ public static class DemoTraffic
     /// <summary>Writes the packets as a packet log, which the app can replay from its developer tools.</summary>
     public static void WriteLog(Stream output, IReadOnlyList<IpPacket> packets)
     {
-        using var log = new PacketLog(output, DemoGameDefinition.Instance.Id, "simulator", PacketLogMode.AllUdp);
+        using var log = new PacketLog(output, DemoGameDefinition.Instance.Id, "simulator", PacketLogMode.AllTraffic);
         foreach (var packet in packets)
         {
             if (packet.SrcIp == LocalIp)

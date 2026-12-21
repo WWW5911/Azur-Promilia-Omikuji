@@ -115,4 +115,44 @@ public sealed class AppStateTests : TestContext
         Assert.Equal(91, lines.Length);
         Assert.StartsWith("pool,event", lines[0].TrimStart('\uFEFF'));
     }
+
+    [Fact]
+    public void TickingTheRecordingOptionIsSaved()
+    {
+        var app = RenderApp();
+        app.Find("#nav-settings").Click();
+
+        var box = app.FindAll("input[type=checkbox]").Single(input => input.ParentElement!.TextContent.Contains("UDP"));
+        box.Change(true);
+
+        Assert.True(_state.RecordAllUdp);
+        Assert.True(File.Exists(Path.Combine(_state.Folders.Data, "settings.json")));
+    }
+
+    [Fact]
+    public void TheCapturePageShowsTheChoicesOfTheLastCapture()
+    {
+        // Start itself would ask Windows for elevation, so the test sets what it records.
+        _state.LastCaptureChoices = ("192.0.2.1", GachaKit.Capture.CaptureBackendKind.RawSocket, true);
+
+        var app = RenderApp();
+        app.Find("#nav-capture").Click();
+
+        var box = app.FindAll("input[type=checkbox]").Single(input => input.ParentElement!.TextContent.Contains(_state.Text["capture.recordPackets"]));
+        Assert.True(box.HasAttribute("checked") || box.GetAttribute("value") == "True");
+    }
+
+    [Fact]
+    public async Task TheSharePageDrawsTheChosenPool()
+    {
+        await ReplayDemo();
+        var app = RenderApp();
+
+        app.Find("#nav-share").Click();
+        app.Find("#share-template-pool").Click();
+
+        Assert.NotNull(app.Find("#share-canvas"));
+        Assert.Contains(JSInterop.Invocations, call => call.Identifier == "gachakitShare.draw");
+        Assert.NotNull(app.Find("#share-pool"));
+    }
 }

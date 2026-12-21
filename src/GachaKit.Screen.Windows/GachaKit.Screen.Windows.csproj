@@ -1,0 +1,56 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Windows-only pieces of screen reading: window capture through GDI and text through Windows OCR. -->
+  <PropertyGroup>
+    <TargetFramework>net9.0-windows10.0.19041.0</TargetFramework>
+    <SupportedOSPlatformVersion>10.0.17763.0</SupportedOSPlatformVersion>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\GachaKit.Core\GachaKit.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.ML.OnnxRuntime.DirectML" Version="1.22.0" />
+  </ItemGroup>
+
+  <!--
+    DirectML.dll from the package ONNX Runtime was built against. The package does not copy it to .NET projects, so
+    without this the app takes whatever System32 has, which on older Windows 10 is too old for the GPU to be used.
+  -->
+  <ItemGroup>
+    <None Include="$(NuGetPackageRoot)microsoft.ai.directml\1.15.4\bin\x64-win\DirectML.dll" Link="DirectML.dll" CopyToOutputDirectory="PreserveNewest" Visible="false" Condition="Exists('$(NuGetPackageRoot)microsoft.ai.directml\1.15.4\bin\x64-win\DirectML.dll')" />
+  </ItemGroup>
+
+  <!--
+    PaddleOCR's PP-OCRv5 text-line recognizer, as RapidOCR exports it to ONNX (Apache-2.0). It is fetched once at
+    build time and checked against its published hash, then embedded, so the repository holds no 16 MB binary
+    and the app needs no download. Without it the app falls back to Windows OCR.
+  -->
+  <PropertyGroup>
+    <OcrModelUrl>https://www.modelscope.cn/models/RapidAI/RapidOCR/resolve/v3.10.0/onnx/PP-OCRv5/rec/ch_PP-OCRv5_rec_mobile.onnx</OcrModelUrl>
+    <OcrModelHash>5825FC7EBF84AE7A412BE049820B4D86D77620F204A041697B0494669B1742C5</OcrModelHash>
+    <OcrModelFolder>$(MSBuildProjectDirectory)\obj\models</OcrModelFolder>
+    <OcrModelPath>$(OcrModelFolder)\ch_PP-OCRv5_rec_mobile.onnx</OcrModelPath>
+  </PropertyGroup>
+
+  <Target Name="FetchOcrModel" BeforeTargets="AssignTargetPaths;PrepareForBuild" Condition="!Exists('$(OcrModelPath)')">
+    <!-- curl, which Windows ships, rather than DownloadFile: the host refuses DownloadFile's requests. -->
+    <MakeDir Directories="$(OcrModelFolder)" />
+    <Exec Command="curl.exe --silent --show-error --location --fail --retry 2 --max-time 600 --output &quot;$(OcrModelPath).part&quot; &quot;$(OcrModelUrl)&quot;" ContinueOnError="WarnAndContinue" />
+    <Move SourceFiles="$(OcrModelPath).part" DestinationFiles="$(OcrModelPath)" Condition="Exists('$(OcrModelPath).part')" />
+    <GetFileHash Files="$(OcrModelPath)" Algorithm="SHA256" Condition="Exists('$(OcrModelPath)')">
+      <Output TaskParameter="Hash" PropertyName="FetchedOcrModelHash" />
+    </GetFileHash>
+    <Warning Text="The OCR model's hash does not match; it was removed, and the app will use Windows OCR." Condition="Exists('$(OcrModelPath)') And '$(FetchedOcrModelHash)' != '$(OcrModelHash)'" />
+    <Delete Files="$(OcrModelPath)" Condition="Exists('$(OcrModelPath)') And '$(FetchedOcrModelHash)' != '$(OcrModelHash)'" />
+  </Target>
+
+  <Target Name="EmbedOcrModel" AfterTargets="FetchOcrModel" BeforeTargets="AssignTargetPaths;PrepareForBuild" Condition="Exists('$(OcrModelPath)')">
+    <ItemGroup>
+      <EmbeddedResource Include="$(OcrModelPath)" LogicalName="ocr/ch_PP-OCRv5_rec_mobile.onnx" />
+    </ItemGroup>
+  </Target>
+
+</Project>

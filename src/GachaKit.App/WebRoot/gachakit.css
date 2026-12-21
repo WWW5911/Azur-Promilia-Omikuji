@@ -182,3 +182,19 @@ tr.limited td:first-child { font-weight: 650; }
 
 #blazor-error-ui { display: none; position: fixed; bottom: 0; left: 0; right: 0; padding: 8px 16px; background: var(--error-bg); color: var(--error-text); }
 #blazor-error-ui .dismiss { float: right; cursor: pointer; }
+
+/* Share page: picks on top, the image as it will be saved below, scaled to fit. */
+.segmented { display: inline-flex; padding: 3px; gap: 2px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-2); }
+.segmented .segment { border: none; background: transparent; color: var(--muted); padding: 6px 14px; border-radius: 8px; }
+.segmented .segment.active { background: var(--surface); color: var(--accent-ink); font-weight: 600; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08); }
+.share-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.share-controls .actions { margin-left: auto; }
+.share-controls #share-message { flex-basis: 100%; margin: 0; }
+button.link { border: none; background: none; padding: 0 4px; color: var(--accent-ink); text-decoration: underline; cursor: pointer; }
+.share-stage { display: flex; justify-content: center; padding: 16px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-2); }
+.share-preview { max-width: 100%; max-height: 72vh; height: auto; border-radius: 8px; box-shadow: 0 2px 12px rgba(0, 0, 0, 0.12); }
+
+/* A pool the game closes after a few pulls: a count of the limit and what it brought. */
+.pool-card.capped { display: flex; flex-direction: column; gap: 8px; }
+.capped-line { display: flex; justify-content: space-between; align-items: baseline; color: var(--muted); }
+.capped-line strong { color: var(--text); font-size: 20px; }

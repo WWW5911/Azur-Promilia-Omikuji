@@ -181,4 +181,21 @@ public class LuckModelTests
         Assert.Equal(longFirst, longAgain);
         Assert.True(shortAfter.Expected < longFirst.Expected);
     }
+
+    [Fact]
+    public void ARampAddsEachStepsAmountPerPullUntilTheNextStep()
+    {
+        var rule = new PityRule(10, BaseRate: 0.1, Ramp: [new RampStep(4, 0.05), new RampStep(7, 0.2)]);
+
+        Assert.Equal([0.1, 0.1, 0.1, 0.15, 0.2, 0.25, 0.45, 0.65, 0.85, 1.0], Enumerable.Range(1, 10).Select(pull => Math.Round(rule.RateAt(pull), 6)));
+        Assert.Equal(1, LuckModel.PullDistribution(rule).Sum(), 9);
+    }
+
+    [Fact]
+    public void ARaisedRateStillAppliesAfterItsPoint()
+    {
+        Assert.Equal(0.0099, Board.RateAt(70));
+        Assert.Equal(0.1959, Board.RateAt(71));
+        Assert.Equal(1, Board.RateAt(90));
+    }
 }
