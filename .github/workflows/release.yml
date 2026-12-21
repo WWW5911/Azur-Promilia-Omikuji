@@ -53,10 +53,8 @@ jobs:
           dotnet test tests\AzurPromilia.Tests -c Release --nologo
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-      # The PaddleOCR model is fetched during the build; a release without it would quietly fall back to
-      # Windows OCR, so here a missing model fails the build instead.
       - name: Publish single exe
-        run: dotnet publish games\AzurPromilia.App -p:PublishProfile=Portable -p:RequireOcrModel=true --nologo
+        run: dotnet publish games\AzurPromilia.App -p:PublishProfile=Portable --nologo
 
       - name: Package
         env:

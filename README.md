@@ -113,7 +113,7 @@ TCP 封包常有登入資訊，所以預設不記錄。遊戲走 TCP 時，在 `
 - **辨識**：Windows OCR 對短字串不穩定，同一格要用不同放大倍率、要不要二值化各讀幾次，再投票。`games/AzurPromilia/AzurPromiliaScreen.cs` 是完整的例子：名稱看顏色判斷星級，時間要符合格式才採用。
 - **測試**：**設定 → 開發者工具 → 讀取截圖** 可以拿存下來的截圖測試讀取結果。
 - **辨識引擎**：優先用 PaddleOCR 的 PP-OCRv5 文字行辨識模型，透過 ONNX Runtime 跑，有 DirectML 時用 GPU，否則用 CPU。它讀得準，每格讀一次就夠，一頁的格子會合成一批一次送進模型。模型載不起來，或遊戲語言不是中文、英文、日文時，才退回 Windows OCR，並改用多種設定投票。
-- **模型**：`GachaKit.Screen.Windows` 建置時用 curl 從 ModelScope 下載 RapidOCR 轉好的 ONNX 模型，核對 SHA256 後嵌入，所以 repo 裡不放這個檔案，執行時也不用連網。下載失敗時建置照樣完成，只是那份 exe 會用 Windows OCR。模型來自 [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR)，ONNX 版來自 [RapidOCR](https://github.com/RapidAI/RapidOCR)，兩者都是 Apache-2.0 授權。
+- **模型**：模型檔直接放在 `src/GachaKit.Screen.Windows/Models/`（16.6 MB）並嵌入程式，建置和執行都不用連網。它是 [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR) 的模型，ONNX 版來自 [RapidOCR](https://github.com/RapidAI/RapidOCR)，兩者都是 Apache-2.0，來源和雜湊值見同資料夾的 `NOTICE.md`。
 
 ### 4. 對應表和介面文字
 
@@ -142,8 +142,6 @@ public sealed class App() : GachaApplication("My Game Tracker");
 ## 發佈
 
 `.github/workflows/release.yml`：每次 push 和 pull request 都會建置並跑測試；push 到 main 時，如果 `Directory.Build.props` 的 `Version` 還沒有對應的 release，就發佈 `v<Version>`，附上單一 exe 和它的 SHA256。所以發新版就是改版本號。發佈說明取自 `docs/release-notes/v<Version>.md`，沒有這個檔案就自動產生。
-
-CI 打包時帶 `-p:RequireOcrModel=true`，下載不到 PaddleOCR 模型就讓建置失敗，不會發佈一個悄悄改用 Windows OCR 的版本。
 
 ## 執行時的資料夾
 
