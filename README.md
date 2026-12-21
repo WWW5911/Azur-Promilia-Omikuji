@@ -139,6 +139,12 @@ public sealed class App() : GachaApplication("My Game Tracker");
 
 `Platforms/Windows` 和發佈設定照抄 `samples/DemoGame.App`。
 
+## 發佈
+
+`.github/workflows/release.yml`：每次 push 和 pull request 都會建置並跑測試；push 到 main 時，如果 `Directory.Build.props` 的 `Version` 還沒有對應的 release，就發佈 `v<Version>`，附上單一 exe 和它的 SHA256。所以發新版就是改版本號。發佈說明取自 `docs/release-notes/v<Version>.md`，沒有這個檔案就自動產生。
+
+CI 打包時帶 `-p:RequireOcrModel=true`，下載不到 PaddleOCR 模型就讓建置失敗，不會發佈一個悄悄改用 Windows OCR 的版本。
+
 ## 執行時的資料夾
 
 都在 exe 旁邊：

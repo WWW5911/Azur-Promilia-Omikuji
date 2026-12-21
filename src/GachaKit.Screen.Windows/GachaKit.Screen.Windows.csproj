@@ -47,6 +47,11 @@
     <Delete Files="$(OcrModelPath)" Condition="Exists('$(OcrModelPath)') And '$(FetchedOcrModelHash)' != '$(OcrModelHash)'" />
   </Target>
 
+  <!-- A release must not fall back to Windows OCR unnoticed: CI sets RequireOcrModel, and a missing model fails the build. -->
+  <Target Name="RequireOcrModel" AfterTargets="FetchOcrModel" BeforeTargets="AssignTargetPaths;PrepareForBuild" Condition="'$(RequireOcrModel)' == 'true' And !Exists('$(OcrModelPath)')">
+    <Error Text="The PaddleOCR model could not be fetched from $(OcrModelUrl), and RequireOcrModel is set." />
+  </Target>
+
   <Target Name="EmbedOcrModel" AfterTargets="FetchOcrModel" BeforeTargets="AssignTargetPaths;PrepareForBuild" Condition="Exists('$(OcrModelPath)')">
     <ItemGroup>
       <EmbeddedResource Include="$(OcrModelPath)" LogicalName="ocr/ch_PP-OCRv5_rec_mobile.onnx" />
