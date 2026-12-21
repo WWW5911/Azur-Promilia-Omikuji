@@ -24,6 +24,15 @@
     </div>
 
     <div class="card">
+        <h3>@L["settings.statistics"]</h3>
+        <label class="check">
+            <input id="count-lower-bounds" type="checkbox" checked="@State.CountLowerBounds" @onchange="@(change => State.SetCountLowerBounds(change.Value is true))" />
+            <span>@L["settings.countLowerBounds"]</span>
+        </label>
+        <p class="muted">@L["settings.countLowerBoundsHint"]</p>
+    </div>
+
+    <div class="card">
         <h3>@L["settings.languages"]</h3>
         <div class="form-row">
             <label>

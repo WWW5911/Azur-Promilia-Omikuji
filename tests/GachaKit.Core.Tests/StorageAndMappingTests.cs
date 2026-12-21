@@ -167,6 +167,18 @@ public sealed class StorageAndMappingTests : IDisposable
         Assert.Equal(55, analysis.ShortestInterval);
         Assert.True(analysis.TopRankPulls[^1].IsLowerBound);
         Assert.Equal(15, analysis.TopRankPity!.Current);
+        // The oldest reward, known only as at least 30 pulls, counts at 30 in the spread, average and median,
+        // but not as the shortest, which keeps to exact counts.
+        Assert.Equal(analysis.TopRankCount, analysis.IntervalHistogram.Sum(bucket => bucket.Count));
+        Assert.Equal(42.5, analysis.AverageInterval);
+        Assert.Equal(42.5, analysis.MedianInterval);
+        Assert.Equal(55, analysis.LongestInterval);
+
+        // Unticked, the oldest reward is left out of the spread, average and median.
+        var exact = PoolAnalyzer.Analyze(Game, new PoolHistory(DemoGameDefinition.Weapon, rows, [], []), countLowerBounds: false);
+        Assert.Equal(1, exact.IntervalHistogram.Sum(bucket => bucket.Count));
+        Assert.Equal(55, exact.AverageInterval);
+        Assert.Equal(55, exact.MedianInterval);
         Assert.NotNull(analysis.Luck);
     }
 

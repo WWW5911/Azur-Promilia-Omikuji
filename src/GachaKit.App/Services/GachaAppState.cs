@@ -158,7 +158,17 @@ public sealed partial class GachaAppState : IDisposable
             .ToList();
 
     public PoolAnalysis Analyze(PoolHistory history, string? eventId = null) =>
-        PoolAnalyzer.Analyze(Game, history, DisplayName, eventId, UnsetEvents);
+        PoolAnalyzer.Analyze(Game, history, DisplayName, eventId, UnsetEvents, CountLowerBounds);
+
+    /// <summary>Whether the oldest reward, known only as at least so many pulls, counts in the spread, average and median.</summary>
+    public bool CountLowerBounds => _settings.CountLowerBounds;
+
+    public void SetCountLowerBounds(bool enabled)
+    {
+        _settings.CountLowerBounds = enabled;
+        SaveSettings();
+        NotifyChanged();
+    }
 
     public IReadOnlyList<EventGroup> EventsOf(PoolHistory history) => PoolAnalyzer.Events(Game, history, DisplayName, EventName);
 

@@ -175,4 +175,17 @@ public sealed class AppStateTests : TestContext
 
         Assert.Contains("active", app.Find("#share-template-luck").ClassList);
     }
+
+    [Fact]
+    public void CountingLowerBoundsIsASavedSetting()
+    {
+        var app = RenderApp();
+        app.Find("#nav-settings").Click();
+
+        Assert.True(_state.CountLowerBounds);
+        app.Find("#count-lower-bounds").Change(false);
+
+        Assert.False(_state.CountLowerBounds);
+        Assert.Contains("\"CountLowerBounds\": false", File.ReadAllText(Path.Combine(_state.Folders.Data, "settings.json")));
+    }
 }

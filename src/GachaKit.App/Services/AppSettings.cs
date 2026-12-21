@@ -18,6 +18,9 @@ public sealed class AppSettings
     /// <summary>Packet logs keep all UDP and the game's declared TCP, not only recognized history traffic. For decoder development. The name predates TCP and stays so saved settings keep working.</summary>
     public bool RecordAllUdp { get; set; }
 
+    /// <summary>The oldest top-rank reward, known only as "at least N pulls", counts at N in the spread, average and median.</summary>
+    public bool CountLowerBounds { get; set; } = true;
+
     /// <summary>Save the whole game window as a PNG each time the screen reader keeps a page.</summary>
     public bool SaveScreenshots { get; set; }
 

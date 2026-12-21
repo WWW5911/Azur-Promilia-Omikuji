@@ -13,7 +13,7 @@ public sealed record ShareReward(string Name, int Pulls, bool AtLeast, bool Limi
 /// <param name="LimitedCount">Null for a pool without limited rewards.</param>
 /// <param name="LuckNote">Why there is no luck tag, when there is none.</param>
 /// <param name="Rewards">The rewards the pool is judged on, newest first: every top-rank reward, or only limited ones where the pool guarantees those.</param>
-/// <param name="Average">Average pulls per reward in <paramref name="Rewards"/>, leaving out one whose start is unknown.</param>
+/// <param name="Average">Average pulls per reward in <paramref name="Rewards"/>; the oldest counts at the pulls it took at least when the setting says so.</param>
 /// <param name="Scale">Pulls at which the pool guarantees the reward it is judged on.</param>
 /// <param name="TargetsLimited">The pool is judged on its limited reward rather than any top-rank one.</param>
 /// <param name="TargetLabel">What <paramref name="Rewards"/> holds.</param>
@@ -81,10 +81,11 @@ public static class ShareCardBuilder
         IReadOnlyCollection<string>? unsetEvents = null,
         string? uid = null,
         Func<string, string?>? eventName = null,
-        ShareTarget? target = null)
+        ShareTarget? target = null,
+        bool countLowerBounds = true)
     {
         var all = game.Pools
-            .Select(pool => Pool(game, pool, histories.FirstOrDefault(history => history.Pool.Id == pool.Id), nameOf, unsetEvents))
+            .Select(pool => Pool(game, pool, histories.FirstOrDefault(history => history.Pool.Id == pool.Id), nameOf, unsetEvents, countLowerBounds))
             .ToList();
         var data = all.Where(pool => pool.Data is not null && game.Pool(pool.Share.Id).PullLimit is null).Select(pool => pool.Data!).ToList();
         // A pool the game closes after a few pulls has no luck to share, so it is left off the whole-account images.
@@ -101,7 +102,7 @@ public static class ShareCardBuilder
             data.Sum(item => item.LimitedCount),
             ToShare(LuckModel.Combine(data.Select(item => item.Luck))),
             shown,
-            Selected(game, all.Select(pool => pool.Share).ToList(), shown, histories, nameOf, eventName, unsetEvents, target),
+            Selected(game, all.Select(pool => pool.Share).ToList(), shown, histories, nameOf, eventName, unsetEvents, target, countLowerBounds),
             Enum.GetValues<LuckTier>().Select(LuckModel.LabelOf).ToList(),
             MaskUid(uid),
             footer);
@@ -125,7 +126,8 @@ public static class ShareCardBuilder
         Func<PullRow, string>? nameOf,
         Func<string, string?>? eventName,
         IReadOnlyCollection<string>? unsetEvents,
-        ShareTarget? target)
+        ShareTarget? target,
+        bool countLowerBounds)
     {
         var whole = all.FirstOrDefault(pool => pool.Id == target?.PoolId) ?? shown[0];
         if (target?.EventId is not { } id || histories.FirstOrDefault(history => history.Pool.Id == target.PoolId) is not { } history
@@ -135,7 +137,7 @@ public static class ShareCardBuilder
         }
 
         // Pity carries across events, so an event has no meter of its own to show.
-        var data = PoolAnalyzer.Analyze(game, history, nameOf, id, unsetEvents);
+        var data = PoolAnalyzer.Analyze(game, history, nameOf, id, unsetEvents, countLowerBounds);
         var rewards = Rewards(history.Pool, data);
         var costs = Costs(rewards);
         return whole with
@@ -145,7 +147,7 @@ public static class ShareCardBuilder
             TotalPulls = data.TotalPulls,
             TopCount = data.TopRankCount,
             LimitedCount = data.LimitedCount,
-            Average = costs.Count == 0 ? null : costs.Average(),
+            Average = Average(rewards, countLowerBounds),
             Shortest = costs.Count == 0 ? null : costs.Min(),
             Longest = costs.Count == 0 ? null : costs.Max(),
             FirstDate = data.FirstDate,
@@ -172,7 +174,14 @@ public static class ShareCardBuilder
     private static List<int> Costs(List<ShareReward> rewards) =>
         rewards.Where(reward => !reward.AtLeast).Select(reward => reward.Pulls).ToList();
 
-    private static (SharePool Share, PoolAnalysis? Data) Pool(GameDefinition game, PoolDefinition pool, PoolHistory? history, Func<PullRow, string>? nameOf, IReadOnlyCollection<string>? unsetEvents)
+    /// <summary>Pulls per reward, with or without the oldest one counted at the pulls it took at least.</summary>
+    private static double? Average(List<ShareReward> rewards, bool countLowerBounds)
+    {
+        var counted = countLowerBounds ? rewards : rewards.Where(reward => !reward.AtLeast).ToList();
+        return counted.Count == 0 ? null : counted.Average(reward => reward.Pulls);
+    }
+
+    private static (SharePool Share, PoolAnalysis? Data) Pool(GameDefinition game, PoolDefinition pool, PoolHistory? history, Func<PullRow, string>? nameOf, IReadOnlyCollection<string>? unsetEvents, bool countLowerBounds)
     {
         var text = UiText.Current;
         var label = text[pool.LabelKey];
@@ -187,7 +196,7 @@ public static class ShareCardBuilder
                 null, null, [], scale, pool.Pity?.RisesFrom, TargetsLimited(pool), targetLabel), null);
         }
 
-        var data = PoolAnalyzer.Analyze(game, history, nameOf, unsetEvents: unsetEvents);
+        var data = PoolAnalyzer.Analyze(game, history, nameOf, unsetEvents: unsetEvents, countLowerBounds: countLowerBounds);
         var rewards = Rewards(pool, data);
         var costs = Costs(rewards);
         if (pool.Pity is null && rewards.Count > 0)
@@ -196,7 +205,7 @@ public static class ShareCardBuilder
         }
         var share = new SharePool(
             pool.Id, label, topLabel, data.TotalPulls, data.TopRankCount, hasLimited ? data.LimitedCount : null,
-            costs.Count == 0 ? null : costs.Average(), costs.Count == 0 ? null : costs.Min(), costs.Count == 0 ? null : costs.Max(), data.FirstDate, data.LastDate,
+            Average(rewards, countLowerBounds), costs.Count == 0 ? null : costs.Min(), costs.Count == 0 ? null : costs.Max(), data.FirstDate, data.LastDate,
             ToShare(data.Luck), LuckNote(data), data.TopRankPity, data.LimitedPity, rewards, scale, pool.Pity?.RisesFrom, TargetsLimited(pool), targetLabel);
         return (share, data);
     }

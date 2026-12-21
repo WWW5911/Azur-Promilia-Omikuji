@@ -75,7 +75,11 @@ public static class PoolAnalyzer
     /// <param name="nameOf">How to show a reward. Defaults to its saved name, or its ID when unmapped.</param>
     /// <param name="eventId">Limits totals to one event. Intervals are still counted across every event in the pool.</param>
     /// <param name="unsetEvents">Events with no featured list, whose limited rewards cannot be judged, so luck is left unscored.</param>
-    public static PoolAnalysis Analyze(GameDefinition game, PoolHistory history, Func<PullRow, string>? nameOf = null, string? eventId = null, IReadOnlyCollection<string>? unsetEvents = null)
+    /// <param name="countLowerBounds">
+    /// Counts the oldest reward, known only to have taken at least so many pulls, at that many in the spread, average
+    /// and median. Off, those keep to exact counts. The shortest and longest always do.
+    /// </param>
+    public static PoolAnalysis Analyze(GameDefinition game, PoolHistory history, Func<PullRow, string>? nameOf = null, string? eventId = null, IReadOnlyCollection<string>? unsetEvents = null, bool countLowerBounds = true)
     {
         nameOf ??= DefaultName;
         RewardCategory CategoryOf(PullRow row) => game.Category(row.CategoryId);
@@ -138,6 +142,9 @@ public static class PoolAnalyzer
             topRankPulls = topRankPulls.Where(pull => pull.EventId == eventId).ToList();
         }
         var exact = topRankPulls.Where(pull => !pull.IsLowerBound).Select(pull => pull.PullsSpent).ToList();
+        // The oldest reward may count at the pulls it is known to have taken at least. The shortest and longest keep
+        // to exact counts either way, since "at least" cannot say which end it is.
+        var spent = countLowerBounds ? topRankPulls.Select(pull => pull.PullsSpent).ToList() : exact;
         var topCount = topRankPulls.Count;
         // Forced rewards say nothing about the odds, so the rate only looks at the rest.
         var guaranteed = topRankPulls.Count(pull => pull.IsGuaranteed);
@@ -158,8 +165,8 @@ public static class PoolAnalyzer
             pulls.Count,
             topCount,
             pulls.Count == 0 ? null : (double)topCount / pulls.Count,
-            exact.Count == 0 ? null : exact.Average(),
-            Median(exact),
+            spent.Count == 0 ? null : spent.Average(),
+            Median(spent),
             exact.Count == 0 ? null : exact.Min(),
             exact.Count == 0 ? null : exact.Max(),
             sinceTopRank,
@@ -177,7 +184,8 @@ public static class PoolAnalyzer
             game.Categories.Where(category => category.Id != RewardCategory.NoneId)
                 .Select(category => new CountBucket(UiText.Current[category.LabelKey], chronological.Count(row => row.CategoryId.Equals(category.Id, StringComparison.OrdinalIgnoreCase))))
                 .Where(bucket => bucket.Count > 0).ToList(),
-            Histogram(exact, rule?.TopRankAt),
+            // Every reward is in the spread, the oldest at the pulls it is known to have taken at least.
+            Histogram(spent, rule?.TopRankAt),
             eventId is null && rule is not null ? new PityStatus(sinceTopRank, rule.TopRankAt, overallTopCount == 0, rule.RisesFrom) : null,
             eventId is null && rule?.LimitedAt is { } limitedAt ? new PityStatus(sinceLimited, limitedAt, !sawLimited) : null,
             eventId is null && rule?.SecondRankAt is { } secondRankAt ? new PityStatus(sinceSecondRank, secondRankAt, !sawSecondRank) : null,

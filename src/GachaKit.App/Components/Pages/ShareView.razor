@@ -151,7 +151,7 @@
     private void OnStateChanged() => _ = InvokeAsync(StateHasChanged);
 
     private ShareCard Card() => ShareCardBuilder.Build(State.Game, State.Histories, State.ShareFooter(Options.Title), State.DisplayName, State.UnsetEvents,
-        _showUid ? State.Account : null, State.EventName, SelectedTarget);
+        _showUid ? State.Account : null, State.EventName, SelectedTarget, State.CountLowerBounds);
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
