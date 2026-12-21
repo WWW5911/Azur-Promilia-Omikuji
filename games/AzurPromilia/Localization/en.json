@@ -1,0 +1,17 @@
+{
+  "pool.limited_character": "Limited Character",
+  "pool.limited_anima": "Limited Anima",
+  "pool.standard_character": "Standard Character",
+  "pool.standard_anima": "Standard Anima",
+  "pool.beginner": "Origin Observation",
+  "category.character": "5★ character",
+  "category.limited_character": "5★ limited character",
+  "category.anima": "5★ anima",
+  "category.limited_anima": "5★ limited anima",
+  "rarity.topTargets": "5★ characters / anima",
+  "capture.gameHint": "Azur Promilia history cannot be read yet: its packet format is still being worked out. To help, start a capture with Record packets ticked and page through the observation history in the game.",
+  "card.title": "Azur Promilia Pull History",
+  "card.luckTitle": "Azur Promilia Pull Luck",
+  "share.themeJacaranda": "Jacaranda",
+  "share.themeNight": "Night"
+}

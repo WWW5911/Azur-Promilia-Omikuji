@@ -1,0 +1,17 @@
+{
+  "pool.limited_character": "弦定觀測",
+  "pool.limited_anima": "羈點觀測",
+  "pool.standard_character": "角色常駐",
+  "pool.standard_anima": "靈子常駐",
+  "pool.beginner": "新手觀測",
+  "category.character": "五星角色",
+  "category.limited_character": "限定五星角色",
+  "category.anima": "五星靈子",
+  "category.limited_anima": "限定五星靈子",
+  "rarity.topTargets": "五星角色／靈子",
+  "capture.gameHint": "還不能讀取藍色星原的紀錄：封包格式還在研究中。要幫忙的話，勾「記錄封包」開始擷取，然後在遊戲裡翻幾頁觀測紀錄。",
+  "card.title": "藍色星原：旅謠 抽卡紀錄",
+  "card.luckTitle": "藍色星原：旅謠 抽卡運氣",
+  "share.themeJacaranda": "藍花楹",
+  "share.themeNight": "夜"
+}

@@ -1,0 +1,45 @@
+/* 藍花楹 (jacaranda): pale lilac paper and the violet-blue of the blossom instead of the framework's dusty rose.
+   Any variable in gachakit.css can be set here; the luck colors are left as the framework's. */
+:root {
+    --bg: #f5f3fa;
+    --surface: #fcfbfe;
+    --surface-2: #efecf7;
+    --border: #e2ddef;
+    --text: #3f3a4d;
+    --muted: #686180;
+    --accent: #6e5ea8;
+    --accent-text: #fcfbfe;
+    --accent-soft: #ebe6f7;
+    --accent-ink: #5f509a;
+    --danger: #a15a72;
+    --series: #9b8fcf;
+    --track: #e8e4f3;
+    --tier-s: #5f509a;
+    --tier-s2: #8577bd;
+    --tier-a: #b3a9db;
+    --tier-b: #dcd6ef;
+    --tier-none: #c4bfd0;
+}
+
+@media (prefers-color-scheme: dark) {
+    :root {
+        --bg: #26242e;
+        --surface: #2f2c39;
+        --surface-2: #383443;
+        --border: #4a4558;
+        --text: #eeebf6;
+        --muted: #bfb8d2;
+        --accent: #b9adeb;
+        --accent-text: #26242e;
+        --accent-soft: #3d3754;
+        --accent-ink: #d3cbf5;
+        --danger: #e0b0c4;
+        --series: #a89be0;
+        --track: #423d50;
+        --tier-s: #d3cbf5;
+        --tier-s2: #b2a6e4;
+        --tier-a: #8a7fc0;
+        --tier-b: #645b8c;
+        --tier-none: #5f5a6c;
+    }
+}
