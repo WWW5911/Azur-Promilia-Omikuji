@@ -18,7 +18,7 @@ window.gachakitShare = (() => {
     const STEPS = ["−2σ", "−1σ", "−0.5σ", "+0.5σ", "+1σ", "+2σ"];
     const STEP_AT = [-2, -1, -0.5, 0.5, 1, 2];
     const LUCK_SIZE = [1080, 1080];
-    const OVERVIEW_HEIGHT = 1080, OVERVIEW_COLUMN = 586, OVERVIEW_GAP = 24, OVERVIEW_MARGIN = 56;
+    const OVERVIEW_HEIGHT = 1080, OVERVIEW_GAP = 24, OVERVIEW_MARGIN = 56;
     const POOL_WIDTH = 1080, POOL_MIN_HEIGHT = 760, POOL_MAX_HEIGHT = 1350, BAR_ROW = 54;
 
     let ctx, theme, words = {};
@@ -185,7 +185,7 @@ window.gachakitShare = (() => {
         const margin = OVERVIEW_MARGIN;
         background(w, h);
         text(t("title"), margin, 92, 56, theme.text, { weight: 700 });
-        const facts = [period(card.firstDate, card.lastDate), t("pulls", number(card.totalPulls)), t("topCount", card.totalTop), t("limitedCount", card.totalLimited)];
+        const facts = [period(card.firstDate, card.lastDate), t("pulls", number(card.totalPulls)), t("topCount", card.totalTop, card.pools[0]?.topLabel ?? "S"), t("limitedCount", card.totalLimited)];
         if (card.maskedUid) facts.push(`UID ${card.maskedUid}`);
         text(joined(facts), margin, 138, 26, theme.muted);
 
@@ -541,9 +541,8 @@ window.gachakitShare = (() => {
      */
     function draw(canvas, card, template, chosenTheme, wholeAccount, wording) {
         words = wording ?? {};
-        // The overview gives each pool with records a column, so a game with more pools gets a wider image.
-        const columns = Math.max(1, card.pools.length);
-        const overviewWidth = Math.max(1920, OVERVIEW_MARGIN * 2 + columns * OVERVIEW_COLUMN + (columns - 1) * OVERVIEW_GAP);
+        // The overview is 1920×1080, as NTE Omikuji draws it; more pools make narrower columns, not a wider image.
+        const overviewWidth = 1920;
         const [w, h] = template === "pool" ? [POOL_WIDTH, poolHeight(card.selected)]
             // The overall luck image lists every pool, so more pools make it taller.
             : template === "luck" ? [LUCK_SIZE[0], wholeAccount ? Math.max(LUCK_SIZE[1], 800 + card.pools.length * 72 + 96) : LUCK_SIZE[1]]

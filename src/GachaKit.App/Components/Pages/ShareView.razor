@@ -4,24 +4,25 @@
 @inject IJSRuntime JS
 
 <section class="page" id="share">
-    <div class="page-head">
-        <h2>@L["share.title"]</h2>
+    <div class="share-toolbar">
+        <h2 class="share-title">@L["share.title"]</h2>
         @if (OnBack.HasDelegate)
         {
-            <button class="ghost" id="share-back" @onclick="() => OnBack.InvokeAsync()">@L["share.back"]</button>
+            <button class="share-button" id="share-back" @onclick="() => OnBack.InvokeAsync()">@L["share.back"]</button>
         }
     </div>
 
-    <div class="card share-controls">
-        <div class="segmented" role="group" aria-label="@L["share.templates"]">
+    @* Laid out as NTE Omikuji's share page: one bar of choices, saving at its end. *@
+    <div class="share-controls">
+        <div class="share-tabs" role="group" aria-label="@L["share.templates"]">
             @foreach (var (id, label) in Templates)
             {
-                <button id="share-template-@id" class="@(_template == id ? "segment active" : "segment")" aria-pressed="@(_template == id)" @onclick="() => SetTemplate(id)">@label</button>
+                <button id="share-template-@id" class="@(_template == id ? "share-tab active" : "share-tab")" aria-pressed="@(_template == id)" @onclick="() => SetTemplate(id)">@label</button>
             }
         </div>
         @if (_template != "overview")
         {
-            <select id="share-pool" aria-label="@L["share.poolLabel"]" @bind="_selected">
+            <select class="share-select" id="share-pool" aria-label="@L["share.poolLabel"]" @bind="_selected">
                 @if (_template == "luck")
                 {
                     <option value="@WholeAccount">@L["share.whole"]</option>
@@ -40,38 +41,38 @@
         }
         @if (Options.ShareThemes.Count > 1)
         {
-            <div class="segmented" role="group" aria-label="@L["share.themes"]">
+            <div class="share-tabs" role="group" aria-label="@L["share.themes"]">
                 @foreach (var theme in Options.ShareThemes)
                 {
-                    <button id="share-theme-@theme.Id" class="@(Theme == theme ? "segment active" : "segment")" aria-pressed="@(Theme == theme)" @onclick="() => _theme = theme.Id">@L[theme.LabelKey]</button>
+                    <button id="share-theme-@theme.Id" class="@(Theme == theme ? "share-tab active" : "share-tab")" aria-pressed="@(Theme == theme)" @onclick="() => _theme = theme.Id">@L[theme.LabelKey]</button>
                 }
             </div>
         }
         @if (ShareCardBuilder.MaskUid(State.Account) is { } masked)
         {
-            <label class="check" title="@L["share.uidTitle"]">
+            <label class="share-check" title="@L["share.uidTitle"]">
                 <input id="share-uid" type="checkbox" @bind="_showUid" />
-                <span>@L["share.uid", masked]</span>
+                @L["share.uid", masked]
             </label>
         }
-        <div class="actions">
-            <button id="share-save" class="primary" disabled="@_busy" @onclick="SaveAsync">@L["share.save"]</button>
+        <div class="share-actions">
+            <button id="share-save" class="share-button primary" disabled="@_busy" @onclick="SaveAsync">@L["share.save"]</button>
             @if (State.CopyImage is not null)
             {
-                <button id="share-copy" class="ghost" disabled="@_busy" @onclick="CopyAsync">@L["share.copy"]</button>
+                <button id="share-copy" class="share-button" disabled="@_busy" @onclick="CopyAsync">@L["share.copy"]</button>
             }
         </div>
-        @if (_message is { } message)
-        {
-            <p class="muted" id="share-message" role="status">
-                @message
-                @if (_savedFile)
-                {
-                    <button class="link" id="share-open" @onclick="@(() => State.OpenFolder(State.Folders.Exports))">@L["share.openFolder"]</button>
-                }
-            </p>
-        }
     </div>
+    @if (_message is { } message)
+    {
+        <p class="share-hint" id="share-message" role="status">
+            @message
+            @if (_savedFile)
+            {
+                <button class="share-link" id="share-open" @onclick="@(() => State.OpenFolder(State.Folders.Exports))">@L["share.openFolder"]</button>
+            }
+        </p>
+    }
 
     <div class="share-stage">
         <canvas id="share-canvas" class="share-preview" @ref="_canvas" role="img" aria-label="@L["share.preview"]"></canvas>
