@@ -55,8 +55,11 @@
         }
     }
 
-    <details class="card packet-card" open="@(!State.ScreenOnly)">
-        <summary><h3>@L[State.ScreenOnly ? "capture.packetSection" : "nav.capture"]</h3></summary>
+    @* A game read off the screen has no packets to capture. *@
+    @if (!State.ScreenOnly)
+    {
+    <details class="card packet-card" open>
+        <summary><h3>@L["nav.capture"]</h3></summary>
         <ol class="steps">
             <li>@L["capture.step1"]</li>
             <li>@L["capture.step2"]</li>
@@ -124,6 +127,7 @@
         <div class="stat"><span class="stat-label">@L["capture.outbound"]</span><span class="stat-value">@State.OutboundCount.ToString("N0")</span></div>
         </div>
     </details>
+    }
 
     <div class="card">
         <h3>@L["capture.activity"]</h3>

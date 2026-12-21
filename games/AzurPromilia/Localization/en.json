@@ -9,7 +9,7 @@
   "category.anima": "5★ anima",
   "category.limited_anima": "5★ limited anima",
   "rarity.topTargets": "5★ characters / anima",
-  "capture.gameHint": "Azur Promilia history cannot be read yet: its packet format is still being worked out. To help, start a capture with Record packets ticked and page through the observation history in the game.",
+  "capture.gameHint": "Run the game at 16:9 (1080p, 1440p or 4K), and open the history from Probability → History.",
   "card.title": "Azur Promilia Pull History",
   "card.luckTitle": "Azur Promilia Pull Luck",
   "share.themeJacaranda": "Jacaranda",

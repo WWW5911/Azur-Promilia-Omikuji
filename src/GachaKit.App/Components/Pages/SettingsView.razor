@@ -96,18 +96,22 @@
 
     <details class="card">
         <summary><h3>@L["settings.developer"]</h3></summary>
-        <p class="muted">@L["settings.developerHint"]</p>
-        <label class="check">
-            <input type="checkbox" checked="@State.RecordAllUdp" @onchange="@(change => State.SetRecordAllUdp(change.Value is true))" />
-            <span>@L["settings.recordAllUdp"]</span>
-        </label>
-        <div class="form-row">
-            <label>
-                <span>@L["settings.replay"]</span>
-                <InputFile accept=".jsonl" OnChange="Replay" disabled="@(State.Status != AppStatus.Idle)" />
+        @* Packet logs serve games read from packets; a game read off the screen has none. *@
+        @if (!State.ScreenOnly)
+        {
+            <p class="muted">@L["settings.developerHint"]</p>
+            <label class="check">
+                <input type="checkbox" checked="@State.RecordAllUdp" @onchange="@(change => State.SetRecordAllUdp(change.Value is true))" />
+                <span>@L["settings.recordAllUdp"]</span>
             </label>
-            <button class="ghost" @onclick="@(() => State.OpenFolder(State.Folders.PacketLogs))">@L["settings.packetFolder"]</button>
-        </div>
+            <div class="form-row">
+                <label>
+                    <span>@L["settings.replay"]</span>
+                    <InputFile accept=".jsonl" OnChange="Replay" disabled="@(State.Status != AppStatus.Idle)" />
+                </label>
+                <button class="ghost" @onclick="@(() => State.OpenFolder(State.Folders.PacketLogs))">@L["settings.packetFolder"]</button>
+            </div>
+        }
         @if (State.CanReadScreen)
         {
             <label class="check">

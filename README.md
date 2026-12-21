@@ -1,166 +1,167 @@
-# GachaKit
+<p align="center"><img src="games/AzurPromilia.App/Resources/AppIcon/appicon.svg" width="128" alt="Azur Promilia Omikuji 圖示"></p>
 
-從遊戲網路封包讀取抽卡紀錄的 Windows 桌面工具框架。從 NTE Omikuji 抽出和遊戲無關的部分；換一款遊戲時，只要寫封包解碼和卡池規則，擷取、存檔、分析和介面都由框架提供。
+<h1 align="center">Azur Promilia Omikuji</h1>
 
-產出和 NTE Omikuji 一樣：一個 exe，不用另外安裝 .NET、Npcap 或 Python，資料都存在 exe 旁邊。
+Windows 桌面工具。讀取《藍色星原：旅謠》歷史記錄畫面上的抽卡紀錄，統計保底和運氣，並可產生分享圖、匯出 CSV。
 
-## 內容
+非官方粉絲專案，與遊戲開發商無關。程式只擷取遊戲視窗的畫面來辨識文字：不修改遊戲、不讀取記憶體、不攔截網路，也不會操作遊戲。紀錄都留在你的電腦。
 
-```
-src/
-  GachaKit.Core      擷取、紀錄組裝、存檔、對應表、保底與運氣分析、多語系、自動翻頁（net9.0）
-  GachaKit.App       Blazor 介面和整個 app 的狀態服務（net9.0-windows）
-  GachaKit.Maui      MAUI 外殼：內嵌網頁資源的 WebView、一行設定好整個 app
-samples/
-  DemoGame           範例遊戲：卡池定義、封包解碼、對應表種子、介面文字
-  DemoGame.App       範例遊戲的 exe（MAUI）
-  DemoGame.Simulator 產生模擬封包紀錄，沒有遊戲也能測試
-  demo_packets.jsonl 產生好的模擬封包紀錄
-games/
-  AzurPromilia       藍色星原：旅謠：卡池規則和 TCP 連接埠，封包解碼還沒寫
-  AzurPromilia.App   Azur Promilia Omikuji（AzurPromiliaOmikuji.exe），藍色星原的紀錄工具，以藍花楹為主題
-tests/
-  GachaKit.Core.Tests  核心邏輯，用 DemoGame 的封包測試
-  GachaKit.App.Tests   app 狀態和介面渲染（bUnit）
-  AzurPromilia.Tests   藍色星原的保底機率和介面文字
-```
+![使用教學：開始讀取，在遊戲裡逐頁翻閱，聽到提示音就點下一頁](docs/images/tutorial.gif)
 
-## 先看範例
+![總覽頁](docs/images/overview.png)
 
-```
-dotnet build
-dotnet run --project samples/DemoGame.App
-```
+## 功能
 
-範例沒有真的遊戲。開啟後到 **設定 → 開發者工具 → 重播封包紀錄**，選 `samples/demo_packets.jsonl`，就會看到總覽、三個卡池、活動、保底和運氣。紀錄裡故意有一個還沒對應的獎勵，可以在 **設定 → 未對應的獎勵** 填名稱，試試對應表的流程。
+- 讀取弦定觀測、羈點觀測、角色常駐、靈子常駐、新手觀測五個卡池的紀錄
+- 顯示每個卡池的保底進度和距離保底的抽數
+- 用七個等級標示整體、每個卡池、每一期的運氣
+- 依抽卡時間累積存檔，重複翻同一頁不會重複記錄，更新前自動備份
+- 產生分享圖，有淺色「藍花楹」和深色「夜」兩種配色
+- 匯出 CSV
 
-發佈成單一 exe：
+## 使用方式
 
-```
-dotnet publish samples/DemoGame.App -p:PublishProfile=Portable
-```
+需要 64 位元 Windows 10 1809 以上。不用另外安裝 .NET，也不需要系統管理員權限。WebView2 執行階段是 Windows 11 內建，Windows 10 通常也已安裝。
 
-## 接一款新遊戲
+1. 從 [Releases](https://github.com/WWW5911/Azur-Promilia-Omikuji/releases) 下載 `Azur-Promilia-Omikuji-v<版本>-win-x64.exe`，放在一個可寫入的資料夾再執行。檔案約 130 MB，沒有數位簽章，SmartScreen 可能會警告。
+2. 遊戲以 16:9 執行，1080p、2K、4K 都可以。在遊戲裡打開 **機率說明 → 歷史記錄**。
+3. 在程式的 **開始擷取** 頁按 **開始讀取**，再切回遊戲。
+4. 從第 1 頁開始，一頁一頁點右下角的下一頁。**聽到提示音就可以翻下一頁**，辨識在背景進行，不用等它讀完。
+5. 換卡池時點左邊的分頁，同樣從第 1 頁翻到最後一頁。五個卡池都翻完後，在程式按 **停止**。
+6. 紀錄會自動存到 exe 旁邊的 `user_data`，**總覽** 和卡池頁面會即時更新。
 
-建議直接複製 `samples/DemoGame` 和 `samples/DemoGame.App` 再改名，然後依序處理下面幾項。
+![開始擷取頁](docs/images/capture.png)
 
-### 1. 遊戲定義：`GameDefinition`
+翻頁時要注意：
 
-```csharp
-public sealed class MyGame : GameDefinition
-{
-    public static readonly PoolDefinition Standard = new("standard", "Standard",
-        new PityRule(90, RisesFrom: 73, SecondRankAt: 10, BaseRate: 0.006, RaisedRate: 0.06));
+- 程式只在遊戲視窗位於最前面時擷取畫面。
+- 每一頁要停到提示音響起再翻。翻得太快，沒停住的那一頁會漏掉；翻回那一頁停一下就會補上。
+- 有一頁讀不出來時，會發出另一個音效，活動紀錄也會寫出是哪一頁。翻回那一頁停一下就會重讀。
+- 從哪一頁開始翻都可以，程式會讀畫面上的頁碼。但要翻到最後一頁，最舊的那幾筆才會完整。
+- 遊戲的歷史記錄只保留最近 6 個月，並有約 1 小時的延遲。剛抽完看不到是正常的。
 
-    // 放在卡池欄位之後：靜態欄位依宣告順序初始化。
-    public static readonly MyGame Instance = new();
+![卡池頁](docs/images/pool.png)
 
-    public override string Id => "mygame";            // 會混進每筆紀錄的 UID，發佈後不要改
-    public override string Name => "My Game Tracker";
-    public override IReadOnlyList<PoolDefinition> Pools { get; } = [Standard];
-    public override IReadOnlyList<RewardCategory> Categories { get; } = [new("character", IsTopRank: true)];
-    public override IGameProtocol Protocol { get; } = new MyProtocol();
-}
-```
+## 運氣怎麼算
 
-- **卡池 `PoolDefinition`**：`PityRule` 寫遊戲公告的保底和機率；機率每抽往上加、而且分好幾段時用 `Ramp`（例如 `[new RampStep(71, 0.02), new RampStep(81, 0.08)]`）；`BaseRate` 是 0 時只統計、不判定運氣。限定池有「歪了下次必中」時用 `LimitedAt` 和 `LimitedChance`。卡池分活動時設 `HasEvents`，每個盒子各自從第 1 頁編號時設 `SubPools`。
-- **關注類別 `RewardCategory`**：玩家在意的大獎。`IsTopRank` 的類別用來計算出貨間隔和保底，`IsLimited` 用來計算限定保底。`LimitedVariant` 和 `BaseVariant` 讓同一個角色在自己的活動算限定、在別的活動算一般。
-- **`Ranks`**：稀有度由高到低，預設 S、A、B。
-- **`InferRewardType`、`InferCategory`**：遊戲出了對應表還沒收錄的新獎勵時，依 ID 格式和稀有度推測類別，新角色不用等人補表也會算進保底。
-- **`Window`**：要支援自動翻頁時，填遊戲的程序名稱和「下一頁」按鈕位置（以設計解析度量測）。
+### 等級
 
-### 2. 封包解碼：`IGameProtocol`
+把同樣抽數下所有可能的結果做精確排名，再換算成標準差（σ）來分級。
 
-框架負責配對請求和回應、處理一次回傳好幾頁、重掃、漏頁和 UID。解碼器只需要做三件事：
-
-| 方法 | 做什麼 |
+| 等級 | 範圍 |
 | --- | --- |
-| `ParseRequest` | 認出送出的「查詢第 N 頁」請求，回傳卡池和頁碼 |
-| `DecodeResponse` | 從回應解出這頁的紀錄。回應有寫頁碼時一併回傳，漏封包時才不會錯頁 |
-| `RowsPerPage` | 遊戲一頁顯示幾筆 |
+| 非酋 | −2σ 以下 |
+| 非洲 | −2σ ～ −1σ |
+| 微非 | −1σ ～ −0.5σ |
+| 正常 | ±0.5σ 內 |
+| 微歐 | +0.5σ ～ +1σ |
+| 歐洲 | +1σ ～ +2σ |
+| 歐皇 | +2σ 以上 |
 
-可選：`UserIdCandidates`、`ServerId` 讀帳號和伺服器；`Reconcile` 在編 UID 之前修正紀錄，例如十連被分頁切開時把時間統一。
+- 每個卡池都看 5★，角色和靈子都算。
+- 拿到的數量越多，排名越前面。數量相同時，最後一個越早出越前面。
+- 「前 N% 歐」是同抽數下所有可能結果的理論排序，不是和其他玩家比較。程式不會上傳資料。
+- 整體運氣是把各卡池的結果，依各自的期望數量加權合併。
+- 抽數很少時也會算出等級，但結果只靠很少的獎勵決定。
 
-`PullRow.TimestampKey` 要放遊戲送來的原始時間，`Timestamp` 放 `yyyy-MM-dd HH:mm:ss` 的當地時間。不是花抽數得到的紀錄（例如每 10 抽送的獎勵）把 `CountsAsPull` 設成 false。框架不認得的欄位放 `Extra`，會跟著存檔。
+### 規則和機率
 
-TCP 協定可以用 `TcpStreamReassembler` 依序號組回資料流。
+| 卡池 | 5★ 基礎機率 | 機率提升 | 保底 |
+| --- | --- | --- | --- |
+| 弦定觀測、角色常駐 | 0.8% | 第 71–80 抽每抽 +2%，第 81–89 抽每抽 +8% | 90 抽必出 5★ |
+| 羈點觀測、靈子常駐 | 1.2% | 第 61–70 抽每抽 +2%，第 71–79 抽每抽 +8% | 80 抽必出 5★ |
+| 新手觀測 | — | — | 最多 30 抽，30 抽內必出 5★ |
 
-### 3. 找出封包格式
+- 限定池沒有歪：出的 5★ 一定是當期 UP。
+- 同類限定池的保底會跨期繼承，出任何 5★ 就重置。
+- 每 10 抽必出 4★ 以上。
+- 新手觀測只顯示「已抽 n / 30」和 5★ 數量，不計算運氣，也不列入整體運氣。
 
-1. 在 **設定 → 開發者工具** 勾選「記錄所有 UDP 封包」。
-2. 在 **開始擷取** 勾選「記錄封包」，開始擷取後在遊戲裡翻幾頁抽卡紀錄。
-3. `debug_packets` 資料夾會有一份 `.jsonl`，每行是一個封包和它的十六進位內容。找出翻頁時送出的請求和收到的回應。
-4. 寫好解碼器後，用 **重播封包紀錄** 反覆測試，不用每次開遊戲。測試也可以直接讀這份紀錄（`PacketLog.Read`）。
+這些機率來自上市時的公告與攻略整理，請以遊戲內 **查看詳情** 為準。用這些規則算出的綜合機率和公開數字相符：
 
-TCP 封包常有登入資訊，所以預設不記錄。遊戲走 TCP 時，在 `GameDefinition.LoggedTcpPorts` 列出遊戲伺服器的連接埠（不要列 443 這類網頁連接埠），記錄時就只會多記這些連接埠上有內容的 TCP，重播時會帶回序號，可以交給 `TcpStreamReassembler`。
+| 項目 | 計算結果 | 公開數字 |
+| --- | --- | --- |
+| 角色池 5★ 含保底的綜合機率 | 1.716% | 1.716% |
+| 靈子池 5★ 含保底的綜合機率 | 2.141% | 2.141% |
 
-### 3b. 讀取畫面：`IHistoryScreen`
+### 其他統計規則
 
-封包加密、解不開的遊戲，可以改成讀取畫面：玩家自己翻歷史紀錄，app 每 0.2 秒擷取遊戲視窗（只在遊戲位於最前面時），表格停下來而且是沒看過的頁面時，才用 Windows 內建的文字辨識（OCR）讀取。不需要系統管理員權限，也不會操作遊戲。
+- 最舊的一筆 5★ 顯示為「至少 N」，不計入平均，因為更早的抽數可能不在紀錄內。
+- 卡池頁的活動列出每一期的結果，點活動名稱可以看該期的頁面。保底會跨期延續，所以每一期的期望值從這期開始時已墊的抽數算起。
 
-在 `GameDefinition.Screen` 回傳一個 `IHistoryScreen`：
+## 分享圖
 
-| 成員 | 做什麼 |
+在左側選單開啟 **分享圖**，或在卡池頁按 **分享**、**分享運氣**。可以儲存 PNG 或複製到剪貼簿。
+
+UID 預設不顯示。勾選後也只顯示遮蔽中段的版本，例如 `123********23`。
+
+| 範本 | 尺寸 | 內容 |
+| --- | --- | --- |
+| 總覽 | 1920×1080 | 整體運氣，各卡池的保底和出貨歷程 |
+| 運氣 | 寬 1080 | 運氣等級和在分布上的位置，可選整體、卡池或某一期 |
+| 單池 | 寬 1080，高最多 1350 | 一個卡池或一期的數字和每次出貨的抽數 |
+
+![總覽範本](docs/images/share-overview.png)
+
+<p>
+  <img src="docs/images/share-luck.png" width="49%" alt="運氣範本">
+  <img src="docs/images/share-pool.png" width="49%" alt="單池範本">
+</p>
+
+## 資料夾
+
+以下資料夾都建立在 exe 旁邊。搬動 exe 時，要連這些資料夾一起搬。
+
+| 路徑 | 內容 |
 | --- | --- |
-| `ProcessName` | 遊戲的程序名稱 |
-| `TextLanguages` | OCR 語言，例如 `zh-Hant-TW` |
-| `Locate` | 不用 OCR，只看像素：現在是不是歷史紀錄畫面、哪個卡池，並回傳表格的縮圖 |
-| `ReadRowsAsync` | 讀這一頁的紀錄；有欄位沒把握就回傳 null，app 會在下一張畫面重讀 |
-| `ReadUserIdAsync` | 可選，讀畫面上的 UID |
+| `user_data\<uid>_<卡池>.json` | 每個帳號累積的紀錄 |
+| `user_data\backups` | 更新前的舊檔，每份留最近 10 個 |
+| `user_data\changes` | 已存紀錄被新資料改動時，改動前後的內容 |
+| `exports` | 匯出的 CSV 和分享圖 |
 
-- **認頁**：靠表格縮圖（`ScreenThumbnail`），不靠 OCR。`ScreenPager` 依翻閱順序編頁碼：沒看過的表格就是下一頁，看過的就是那一頁，換卡池從第 1 頁重算。
-- **位置**：依某個設計解析度量測，用 `ScreenLayout` 換算到實際視窗大小。
-- **辨識**：Windows OCR 對短字串不穩定，同一格要用不同放大倍率、要不要二值化各讀幾次，再投票。`games/AzurPromilia/AzurPromiliaScreen.cs` 是完整的例子：名稱看顏色判斷星級，時間要符合格式才採用。
-- **測試**：**設定 → 開發者工具 → 讀取截圖** 可以拿存下來的截圖測試讀取結果。
-- **辨識引擎**：優先用 PaddleOCR 的 PP-OCRv5 文字行辨識模型，透過 ONNX Runtime 跑，有 DirectML 時用 GPU，否則用 CPU。它讀得準，每格讀一次就夠，一頁的格子會合成一批一次送進模型。模型載不起來，或遊戲語言不是中文、英文、日文時，才退回 Windows OCR，並改用多種設定投票。
-- **模型**：模型檔直接放在 `src/GachaKit.Screen.Windows/Models/`（16.6 MB）並嵌入程式，建置和執行都不用連網。它是 [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR) 的模型，ONNX 版來自 [RapidOCR](https://github.com/RapidAI/RapidOCR)，兩者都是 Apache-2.0，來源和雜湊值見同資料夾的 `NOTICE.md`。
+要還原備份時，先關閉程式，再把備份檔複製回 `user_data`，改回原檔名。
 
-### 4. 對應表和介面文字
+瀏覽器設定檔在 `%LOCALAPPDATA%\AzurPromiliaOmikuji`。第一次啟動時會解壓縮到 `%TEMP%\.net`。
 
-遊戲專案內嵌這些檔案（見 `samples/DemoGame/DemoGame.csproj`）：
+## 開發
 
-- `mappings.rewards.csv`：欄位 `id,type,rank,category,name.zh-hant,name.en`，可以再加其他語言的 `name.xx`。
-- `mappings.events.csv`：欄位 `id,featured,name.zh-hant,name.en`。`featured` 寫這期的限定獎勵 ID，多個用分號隔開。
-- `locales.zh-hant.json`、`locales.en.json`：至少要有每個卡池的 `pool.<id>` 和每個類別的 `category.<id>`。也可以覆寫框架的任何文字。
+需要 .NET 9 SDK，並執行 `dotnet workload install maui-windows`。
 
-第一次執行時 app 會把對應表複製到 exe 旁的 `mappings` 資料夾，之後玩家可以自己編輯，不用等程式更新。
-
-### 5. 外觀和額外頁面
-
-- 在 app 專案內嵌 `webroot/game.css` 覆寫 `:root` 的顏色變數，或內嵌 `webroot/icon.svg` 換圖示。同名檔案會蓋過框架的檔案。
-- `UseGachaKit(..., options => options.ExtraPages.Add(new ExtraPage("id", "nav.myPage", typeof(MyPage))))` 可以在側欄加入遊戲專屬的頁面。頁面元件注入 `GachaAppState` 取得資料。
-
-### 6. exe 專案
-
-```csharp
-builder.UseMauiApp<App>().UseGachaKit(MyGame.Instance, "MyGameTracker");
-public sealed class App() : GachaApplication("My Game Tracker");
+```powershell
+dotnet test tests\GachaKit.Core.Tests
+dotnet test tests\AzurPromilia.Tests
+dotnet run --project games\AzurPromilia.App
+dotnet publish games\AzurPromilia.App -p:PublishProfile=Portable
 ```
 
-`Platforms/Windows` 和發佈設定照抄 `samples/DemoGame.App`。
+最後一行會產生 `publish\AzurPromiliaOmikuji.exe`，發布時只需要這個檔案。
 
-## 發佈
-
-`.github/workflows/release.yml`：每次 push 和 pull request 都會建置並跑測試；push 到 main 時，如果 `Directory.Build.props` 的 `Version` 還沒有對應的 release，就發佈 `v<Version>`，附上單一 exe 和它的 SHA256。所以發新版就是改版本號。發佈說明取自 `docs/release-notes/v<Version>.md`，沒有這個檔案就自動產生。
-
-## 執行時的資料夾
-
-都在 exe 旁邊：
-
-| 資料夾 | 內容 |
+| 路徑 | 內容 |
 | --- | --- |
-| `user_data` | 每個帳號、每個卡池一個 JSON，累積合併；`backups` 保留每個檔案最近 10 份，`changes` 保留被新資料改掉的舊紀錄 |
-| `mappings` | 獎勵和活動對應表，可以手動編輯 |
-| `locales` | 介面翻譯覆寫檔，放同名 JSON 就會逐鍵覆寫 |
-| `exports` | 匯出的 CSV |
-| `debug_packets` | 封包紀錄 |
+| `games/AzurPromilia` | 藍色星原的卡池規則和歷史記錄畫面的讀取 |
+| `games/AzurPromilia.App` | 程式本體，主題、圖示和提示音 |
+| `src/GachaKit.*` | 共用框架：畫面擷取與辨識、紀錄合併與存檔、保底和運氣、介面、分享圖 |
+| `tests` | 單元測試 |
 
-## 從 NTE Omikuji 帶過來的設計
+框架本身的說明見 [docs/framework.md](docs/framework.md)。
 
-- 擷取不需要安裝：內建 raw socket，需要時才透過 UAC 重新啟動並提權；有裝 Npcap 就可以不提權。
-- 遊戲只顯示最近的紀錄，所以依 UID 累積合併，舊紀錄不會遺失。無法確認格式的紀錄不會覆蓋已存的資料。
-- 沒抓到第 1 頁的擷取另外存檔，不合併，避免 UID 對錯。
-- 運氣用公告機率精確計算排名，不用常態近似；共用保底時，活動的運氣從繼承的抽數算起。
-- 自動翻頁把點擊訊息送到遊戲視窗，游標跳到按鈕再跳回來；按 Esc 或移動滑鼠就停止。
+### 文字辨識
 
-和 NTE Omikuji 不同的地方：存檔格式是框架自己的 `gachakit_history`，不是 NTE 的 v1 格式；成就、盲盒、分享圖、匯入其他工具的紀錄和線上更新對應表都是 NTE 專屬，沒有放進框架。
+- 有 GPU 時用 PaddleOCR 的 PP-OCRv5 文字行辨識模型，透過 ONNX Runtime 的 DirectML 執行；沒有 GPU 時改用 CPU，再不行則用 Windows 內建的文字辨識。
+- 頁碼的藝術字用數字樣本比對，不靠文字辨識。樣本取自 4K 截圖，在 1080p、2K、4K 都驗證過。
+- 稀有度依名稱的顏色判斷：橘色 5★、紫色 4★、灰色 3★。
+
+### 發布
+
+`.github/workflows/release.yml` 會在每次 push 和 pull request 時建置並測試。要發布新版時，提高 `Directory.Build.props` 的 `<Version>` 並推送到 `main`。如果這個版本還沒發布過，會建立 `v<版本>` 標籤和 Release，附上 exe 和 SHA-256，說明取自 `docs/release-notes/v<版本>.md`。版本有後綴（例如 `0.3.0-beta.1`）時會標為預先發行。
+
+## 致謝
+
+- [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR) 的 PP-OCRv5 文字辨識模型，Apache License 2.0
+- [RapidOCR](https://github.com/RapidAI/RapidOCR) 提供的 ONNX 版模型，Apache License 2.0
+- [ONNX Runtime](https://github.com/microsoft/onnxruntime)
+- 介面和分享圖沿用 [NTE Omikuji](https://github.com/WWW5911/NTE_Omikuji) 的設計
+
+## English
+
+Azur Promilia Omikuji is an unofficial Windows app that reads your own Azur Promilia pull history off the game's History screen, shows pity and luck for each banner and event, and makes share images and CSV exports. It only captures the game window to read its text: it does not modify the game, read its memory, intercept its traffic or click in it. Download the exe from Releases and run it; no installation or administrator rights are needed. Run the game at 16:9, open Probability → History, press Start reading in the app, and turn the pages one at a time, moving on when you hear the chime. Text is read by PaddleOCR on the GPU where available, falling back to the CPU and then to Windows OCR.
