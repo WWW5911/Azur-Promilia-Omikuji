@@ -10,3 +10,10 @@ media/
 
 # Packet research notes: they hold server addresses and connection identifiers.
 games/AzurPromilia/PROTOCOL.md
+
+# Framework parts this game does not use. They stay on disk for reference, out of the repository.
+samples/DemoGame.App/
+samples/DemoGame.Simulator/
+samples/demo_packets.jsonl
+docs/framework.md
+src/GachaKit.Core/Capture/TcpStreamReassembler.cs

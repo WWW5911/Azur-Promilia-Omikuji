@@ -143,8 +143,6 @@ dotnet publish games\AzurPromilia.App -p:PublishProfile=Portable
 | `src/GachaKit.*` | 共用框架：畫面擷取與辨識、紀錄合併與存檔、保底和運氣、介面、分享圖 |
 | `tests` | 單元測試 |
 
-框架本身的說明見 [docs/framework.md](docs/framework.md)。
-
 ### 文字辨識
 
 - 有 GPU 時用 PaddleOCR 的 PP-OCRv5 文字行辨識模型，透過 ONNX Runtime 的 DirectML 執行；沒有 GPU 時改用 CPU，再不行則用 Windows 內建的文字辨識。
