@@ -31,3 +31,7 @@ public sealed record ShareTheme(
     public static readonly ShareTheme Night = new("dark", "share.themeDark",
         "#2c2728", "#362f30", "#3f3839", "#4d4445", "#f2e9e6", "#bcaeab", "#dcb0b7", "#4d3b3f", "#c79aa3", "#4a4142", "#dcb0b7", "sakura", Dark: true);
 }
+
+/// <summary>Where the share page opens: on a pool or event, or on the whole account, in a template.</summary>
+/// <param name="Template">"overview", "luck" or "pool".</param>
+public sealed record ShareRequest(GachaKit.Analysis.ShareTarget? Target, string Template = "pool");

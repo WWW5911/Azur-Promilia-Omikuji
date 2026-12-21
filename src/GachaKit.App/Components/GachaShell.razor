@@ -7,14 +7,6 @@
         <nav class="topnav" aria-label="@L["nav.main"]">
             <button id="nav-capture" class="@TopClass("capture")" aria-current="@Current(_page == "capture")" @onclick="@(() => Show("capture"))">@(Capturing ? L["nav.capturing"] : L["nav.capture"])</button>
             <button id="nav-records" class="@TopClass("records")" aria-current="@Current(_page == "records")" @onclick="@(() => Show("records"))">@L["nav.records"]</button>
-            <button id="nav-share" class="@TopClass("share")" aria-current="@Current(_page == "share")" @onclick="@(() => { _shareTarget = null; Show("share"); })">@L["nav.share"]</button>
-            <button id="nav-settings" class="@TopClass("settings")" aria-current="@Current(_page == "settings")" @onclick="@(() => Show("settings"))">
-                @L["nav.settings"]
-                @if (State.UnmappedRewards.Count + State.UnsetEvents.Count > 0)
-                {
-                    <small class="badge" title="@L["nav.todoTitle"]">@(State.UnmappedRewards.Count + State.UnsetEvents.Count)</small>
-                }
-            </button>
         </nav>
         <div class="topbar-status">
             <span class="saved">@(State.LastSaved is { } saved ? L["nav.savedAt", saved.ToString("HH:mm:ss")] : L["nav.autosave"])</span>
@@ -49,6 +41,15 @@
                     <button class="@SideClass(_page == "extra:" + extra.Id)" @onclick="@(() => Show("extra:" + extra.Id))">@L[extra.LabelKey]</button>
                 }
             }
+            <hr class="side-divider" />
+            <button id="nav-share" class="@SideClass(_page == "share")" aria-current="@Current(_page == "share")" @onclick="@(() => OpenShare(new ShareRequest(null)))">@L["nav.share"]</button>
+            <button id="nav-settings" class="@SideClass(_page == "settings")" aria-current="@Current(_page == "settings")" @onclick="@(() => Show("settings"))">
+                <span>@L["nav.settings"]</span>
+                @if (SettingsTodo > 0)
+                {
+                    <small class="badge" title="@L["nav.todoTitle"]">@SettingsTodo</small>
+                }
+            </button>
         </nav>
     </aside>
 
@@ -81,7 +82,7 @@
                 <PoolView Pool="pool" EventId="@_event" OnShare="@OpenShare" />
                 break;
             case "share":
-                <ShareView @key="_shareTarget" Target="_shareTarget" OnBack="@(_shareTarget is { } back ? () => OpenPool(back.PoolId, back.EventId) : default(Action?))" />
+                <ShareView @key="_shareVisit" Target="_share.Target" StartTemplate="@_share.Template" OnBack="@(_share.Target is { } back ? () => OpenPool(back.PoolId, back.EventId) : default(Action?))" />
                 break;
             case var extraPage when extraPage.StartsWith("extra:") && Options.ExtraPages.FirstOrDefault(extra => "extra:" + extra.Id == extraPage) is { } extra:
                 <DynamicComponent Type="extra.Component" />
@@ -122,11 +123,16 @@
         _event = null;
     }
 
-    private ShareTarget? _shareTarget;
+    private ShareRequest _share = new(null);
+    private int _shareVisit;
 
-    private void OpenShare(ShareTarget target)
+    /// <summary>Settings to attend to: events without a featured list, and, where rewards are mapped by ID, unmapped ones.</summary>
+    private int SettingsTodo => State.UnsetEvents.Count + (State.ScreenOnly ? 0 : State.UnmappedRewards.Count);
+
+    private void OpenShare(ShareRequest request)
     {
-        _shareTarget = target;
+        _share = request;
+        _shareVisit++;
         _page = "share";
     }
 

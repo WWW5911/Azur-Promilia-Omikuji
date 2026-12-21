@@ -48,32 +48,11 @@
         </div>
     </div>
 
-    <div class="card">
-        <h3>@L["settings.unmapped"] <small class="muted">@State.UnmappedRewards.Count</small></h3>
-        <p class="muted">@L["settings.unmappedHint"]</p>
-        @foreach (var (rewardId, count) in State.UnmappedRewards.Take(50))
-        {
-            var draft = DraftFor(rewardId);
-            <div class="form-row compact">
-                <code title="@L["common.countTitle"]">@rewardId ×@count</code>
-                <input placeholder="@L["settings.name"]" @bind="draft.Name" />
-                <select @bind="draft.Rank">
-                    <option value="">@L["settings.rank"]</option>
-                    @foreach (var rank in State.Game.Ranks)
-                    {
-                        <option value="@rank">@rank</option>
-                    }
-                </select>
-                <select @bind="draft.Category">
-                    @foreach (var category in State.Game.AllCategories)
-                    {
-                        <option value="@category.Id">@State.CategoryLabel(category.Id)</option>
-                    }
-                </select>
-                <button class="ghost" @onclick="@(() => SaveReward(rewardId, draft))">@L["settings.save"]</button>
-            </div>
-        }
-    </div>
+    @* A game read off the screen names its rewards as shown, so there is nothing to map. *@
+    @if (!State.ScreenOnly)
+    {
+        <div class="card">            <h3>@L["settings.unmapped"] <small class="muted">@State.UnmappedRewards.Count</small></h3>            <p class="muted">@L["settings.unmappedHint"]</p>            @foreach (var (rewardId, count) in State.UnmappedRewards.Take(50))            {                var draft = DraftFor(rewardId);                <div class="form-row compact">                    <code title="@L["common.countTitle"]">@rewardId ×@count</code>                    <input placeholder="@L["settings.name"]" @bind="draft.Name" />                    <select @bind="draft.Rank">                        <option value="">@L["settings.rank"]</option>                        @foreach (var rank in State.Game.Ranks)                        {                            <option value="@rank">@rank</option>                        }                    </select>                    <select @bind="draft.Category">                        @foreach (var category in State.Game.AllCategories)                        {                            <option value="@category.Id">@State.CategoryLabel(category.Id)</option>                        }                    </select>                    <button class="ghost" @onclick="@(() => SaveReward(rewardId, draft))">@L["settings.save"]</button>                </div>            }        </div>
+    }
 
     @if (State.UnsetEvents.Count > 0)
     {

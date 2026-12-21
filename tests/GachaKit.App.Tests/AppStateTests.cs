@@ -99,7 +99,10 @@ public sealed class AppStateTests : TestContext
         foreach (var item in app.FindAll(".side-item").ToList().Select((_, index) => index))
         {
             app.FindAll(".side-item")[item].Click();
+            Assert.DoesNotContain("blazor-error", app.Markup);
         }
+        // The first pool after the overview shows its pity.
+        app.FindAll(".side-item")[1].Click();
         Assert.Contains("pity-meter", app.Markup);
     }
 
@@ -154,5 +157,22 @@ public sealed class AppStateTests : TestContext
         Assert.NotNull(app.Find("#share-canvas"));
         Assert.Contains(JSInterop.Invocations, call => call.Identifier == "gachakitShare.draw");
         Assert.NotNull(app.Find("#share-pool"));
+    }
+
+    /// <summary>As in NTE Omikuji: share and settings sit at the foot of the side navigation, and a pool opens its luck to share.</summary>
+    [Fact]
+    public async Task ShareAndSettingsSitInTheSideNavigation()
+    {
+        await ReplayDemo();
+        var app = RenderApp();
+
+        Assert.NotNull(app.Find(".sidenav #nav-share"));
+        Assert.NotNull(app.Find(".sidenav #nav-settings"));
+        Assert.Empty(app.FindAll(".topnav #nav-share"));
+
+        app.FindAll(".side-item")[1].Click();
+        app.Find("#pool-share-luck").Click();
+
+        Assert.Contains("active", app.Find("#share-template-luck").ClassList);
     }
 }

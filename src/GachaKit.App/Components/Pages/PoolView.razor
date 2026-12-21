@@ -8,7 +8,11 @@
             <div class="actions">
                 @if (OnShare.HasDelegate && exportable.Rows.Count > 0)
                 {
-                    <button class="ghost" id="pool-share" @onclick="@(() => OnShare.InvokeAsync(new ShareTarget(Pool.Id, EventId)))">@L["share.fromPool"]</button>
+                    <button class="ghost" id="pool-share" @onclick="@(() => OnShare.InvokeAsync(new ShareRequest(new ShareTarget(Pool.Id, EventId))))">@L["share.fromPool"]</button>
+                    @if (Pool.PullLimit is null)
+                    {
+                        <button class="ghost" id="pool-share-luck" @onclick="@(() => OnShare.InvokeAsync(new ShareRequest(new ShareTarget(Pool.Id, EventId), "luck")))">@L["share.luckFromPool"]</button>
+                    }
                 }
                 <button class="ghost" @onclick="@(() => State.ExportCsv([exportable], Pool.FilePrefix))">@L["pool.exportCsv"]</button>
             </div>
@@ -118,9 +122,9 @@
     [Parameter]
     public string? EventId { get; set; }
 
-    /// <summary>Opens the share page on this pool or event.</summary>
+    /// <summary>Opens the share page on this pool or event, as a pool image or as its luck.</summary>
     [Parameter]
-    public EventCallback<ShareTarget> OnShare { get; set; }
+    public EventCallback<ShareRequest> OnShare { get; set; }
 
     private PoolHistory? History => State.History(Pool.Id);
 }
