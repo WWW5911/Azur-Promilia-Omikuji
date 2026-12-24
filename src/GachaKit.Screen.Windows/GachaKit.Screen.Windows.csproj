@@ -24,11 +24,11 @@
   </ItemGroup>
 
   <!--
-    PaddleOCR's PP-OCRv5 text-line recognizer, as RapidOCR exports it to ONNX (Apache-2.0; see Models/NOTICE.md).
+    PaddleOCR's PP-OCRv6 small text-line recognizer, as RapidOCR exports it to ONNX (Apache-2.0; see Models/NOTICE.md).
     It is embedded, so the app needs no download.
   -->
   <ItemGroup>
-    <EmbeddedResource Include="Models\ch_PP-OCRv5_rec_mobile.onnx" LogicalName="ocr/ch_PP-OCRv5_rec_mobile.onnx" />
+    <EmbeddedResource Include="Models\PP-OCRv6_rec_small.onnx" LogicalName="ocr/PP-OCRv6_rec_small.onnx" />
   </ItemGroup>
 
 </Project>

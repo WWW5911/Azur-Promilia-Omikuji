@@ -145,7 +145,7 @@ dotnet publish games\AzurPromilia.App -p:PublishProfile=Portable
 
 ### 文字辨識
 
-- 有 GPU 時用 PaddleOCR 的 PP-OCRv5 文字行辨識模型，透過 ONNX Runtime 的 DirectML 執行；沒有 GPU 時改用 CPU，再不行則用 Windows 內建的文字辨識。
+- 有 GPU 時用 PaddleOCR 的 PP-OCRv6 small 文字行辨識模型，透過 ONNX Runtime 的 DirectML 執行；沒有 GPU 時改用 CPU，再不行則用 Windows 內建的文字辨識。
 - 頁碼的藝術字用數字樣本比對，不靠文字辨識。樣本取自 4K 截圖，在 1080p、2K、4K 都驗證過。
 - 稀有度依名稱的顏色判斷：橘色 5★、紫色 4★、灰色 3★。
 
@@ -155,7 +155,7 @@ dotnet publish games\AzurPromilia.App -p:PublishProfile=Portable
 
 ## 致謝
 
-- [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR) 的 PP-OCRv5 文字辨識模型，Apache License 2.0
+- [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR) 的 PP-OCRv6 small 文字辨識模型，Apache License 2.0
 - [RapidOCR](https://github.com/RapidAI/RapidOCR) 提供的 ONNX 版模型，Apache License 2.0
 - [ONNX Runtime](https://github.com/microsoft/onnxruntime)
 - 介面和分享圖沿用 [NTE Omikuji](https://github.com/WWW5911/NTE_Omikuji) 的設計

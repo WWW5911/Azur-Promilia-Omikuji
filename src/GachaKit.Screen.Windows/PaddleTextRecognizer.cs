@@ -4,7 +4,7 @@ using Microsoft.ML.OnnxRuntime.Tensors;
 namespace GachaKit.Screen.Windows;
 
 /// <summary>
-/// PaddleOCR's text-line recognizer (PP-OCRv5, which reads simplified and traditional Chinese, English and
+/// PaddleOCR's text-line recognizer (PP-OCRv6 small, which reads simplified and traditional Chinese, English and
 /// Japanese) run through ONNX Runtime, on the GPU through DirectML where it can be and on the processor
 /// otherwise. Each call reads one line of text, which is what a table cell holds, so no text detection is
 /// needed. It reads the game's font far more reliably than Windows OCR, so one reading of a cell is enough.
@@ -57,7 +57,7 @@ public sealed class PaddleTextRecognizer : ITextRecognizer, IDisposable
     /// <summary>The model built into this library, or null when the build could not fetch it.</summary>
     public static byte[]? BuiltInModel()
     {
-        using var stream = typeof(PaddleTextRecognizer).Assembly.GetManifestResourceStream("ocr/ch_PP-OCRv5_rec_mobile.onnx");
+        using var stream = typeof(PaddleTextRecognizer).Assembly.GetManifestResourceStream("ocr/PP-OCRv6_rec_small.onnx");
         if (stream is null)
         {
             return null;
@@ -141,7 +141,9 @@ public sealed class PaddleTextRecognizer : ITextRecognizer, IDisposable
 
     /// <summary>
     /// The part of a cell that holds text, with a margin. Centred text in a wide cell leaves long blanks, and the
-    /// model sometimes reads a character into them, as 始源觀測廣 for 始源觀測.
+    /// model sometimes reads a character into them, as 始源觀測廣 for 始源觀測. Above and below, the text is given
+    /// about a third of its height, which the model was trained on: a tighter or looser crop of the same cell
+    /// sometimes turns a traditional character into its simplified form, as 残局 for 殘局.
     /// </summary>
     private static PixelRect TrimToInk(ScreenImage image, PixelRect area)
     {
@@ -150,14 +152,18 @@ public sealed class PaddleTextRecognizer : ITextRecognizer, IDisposable
             return area;
         }
         var background = (int)image.MeanLuma(area);
+        bool IsInk(int x, int y)
+        {
+            var (r, g, b) = image.Pixel(x, y);
+            var luma = ((r * 30) + (g * 59) + (b * 11)) / 100;
+            return Math.Abs(luma - background) > 40 || Math.Max(r, Math.Max(g, b)) - Math.Min(r, Math.Min(g, b)) > 80;
+        }
         int left = -1, right = -1;
         for (var x = area.X; x < area.Right; x++)
         {
             for (var y = area.Y; y < area.Bottom; y += 2)
             {
-                var (r, g, b) = image.Pixel(x, y);
-                var luma = ((r * 30) + (g * 59) + (b * 11)) / 100;
-                if (Math.Abs(luma - background) > 40 || Math.Max(r, Math.Max(g, b)) - Math.Min(r, Math.Min(g, b)) > 80)
+                if (IsInk(x, y))
                 {
                     if (left < 0)
                     {
@@ -172,10 +178,31 @@ public sealed class PaddleTextRecognizer : ITextRecognizer, IDisposable
         {
             return area;
         }
+        int top = -1, bottom = -1;
+        for (var y = area.Y; y < area.Bottom; y++)
+        {
+            for (var x = left; x <= right; x++)
+            {
+                if (IsInk(x, y))
+                {
+                    if (top < 0)
+                    {
+                        top = y;
+                    }
+                    bottom = y;
+                    break;
+                }
+            }
+        }
         var margin = area.Height / 3;
         var start = Math.Max(area.X, left - margin);
         var end = Math.Min(area.Right, right + 1 + margin);
-        return new PixelRect(start, area.Y, end - start, area.Height);
+        // Left at the cell's height, text half of it comes out half the model's: its digits blur together, and a 22 is read as 2.
+        var inkHeight = bottom - top + 1;
+        var spare = Math.Max(2, inkHeight * 35 / 100);
+        var upper = Math.Max(area.Y, top - spare);
+        var lower = Math.Min(area.Bottom, bottom + 1 + spare);
+        return new PixelRect(start, upper, end - start, lower - upper);
     }
 
     /// <summary>
