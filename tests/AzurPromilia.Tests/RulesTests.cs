@@ -127,6 +127,8 @@ public class ScreenParsingTests
 
     [Theory]
     [InlineData("靈子", "靈子")]
+    [InlineData("灵子", "靈子")]
+    [InlineData("灵", "靈子")]
     [InlineData("子", "靈子")]
     [InlineData("角色", "角色")]
     [InlineData("00", null)]
@@ -189,4 +191,21 @@ public class PageDigitTests
         Assert.Equal((sample.Large, sample.Digit), (again.Large, again.Digit));
         Assert.True(PageDigits.Score(sample.Cells, again.Cells) > 0.998);
     }
+
+    [Theory]
+    [InlineData("恒常观测", "恆常觀測")]
+    [InlineData("胧月绮影", "朧月綺影")]
+    [InlineData("涂山小玉", "塗山小玉")]
+    [InlineData("飞行试验", "飛行試驗")]
+    [InlineData("禁呪", "禁咒")]
+    [InlineData("安睡吧，宝贝", "安睡吧，寶貝")]
+    [InlineData("源千代", "源千代")]
+    [InlineData("一刃入鞘", "一刃入鞘")]
+    [InlineData("未知的新灵子", "未知的新灵子")]
+    public void SimplifiedNamesAreReadBackToTraditional(string simplified, string traditional) =>
+        Assert.Equal(traditional, SimplifiedNames.ToTraditional(simplified));
+
+    [Fact]
+    public void TheSimplifiedNamesAreLoaded() =>
+        Assert.True(SimplifiedNames.Count > 60, $"Only {SimplifiedNames.Count} names were loaded.");
 }

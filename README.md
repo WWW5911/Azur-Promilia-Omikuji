@@ -18,6 +18,7 @@ Windows 桌面工具。讀取《藍色星原：旅謠》歷史記錄畫面上的
 - 依抽卡時間累積存檔，重複翻同一頁不會重複記錄，更新前自動備份
 - 產生分享圖，有淺色「藍花楹」和深色「夜」兩種配色
 - 匯出 CSV
+- 也讀得懂簡體中文的歷史記錄畫面（例如日服套用簡體漢化），紀錄一律以繁體中文存檔和顯示
 
 ## 使用方式
 
@@ -148,6 +149,7 @@ dotnet publish games\AzurPromilia.App -p:PublishProfile=Portable
 - 有 GPU 時用 PaddleOCR 的 PP-OCRv6 small 文字行辨識模型，透過 ONNX Runtime 的 DirectML 執行；沒有 GPU 時改用 CPU，再不行則用 Windows 內建的文字辨識。
 - 頁碼的藝術字用數字樣本比對，不靠文字辨識。樣本取自 4K 截圖，在 1080p、2K、4K 都驗證過。
 - 稀有度依名稱的顏色判斷：橘色 5★、紫色 4★、灰色 3★。
+- 畫面是簡體中文時，讀到的卡池、角色和靈子名稱會依 `games/AzurPromilia/Names/zh-hans.csv` 換回繁體中文，紀錄和繁體中文客戶端一致。簡體名稱取自 [BWIKI](https://wiki.biligame.com/ap/)。簡體中文畫面還沒用實際截圖驗證過，讀不出來時歡迎附上截圖回報。
 
 ### 發布
 
@@ -162,4 +164,4 @@ dotnet publish games\AzurPromilia.App -p:PublishProfile=Portable
 
 ## English
 
-Azur Promilia Omikuji is an unofficial Windows app that reads your own Azur Promilia pull history off the game's History screen, shows pity and luck for each banner and event, and makes share images and CSV exports. It only captures the game window to read its text: it does not modify the game, read its memory, intercept its traffic or click in it. Download the exe from Releases and run it; no installation or administrator rights are needed. Run the game at 16:9, open Probability → History, press Start reading in the app, and turn the pages one at a time, moving on when you hear the chime. Text is read by PaddleOCR on the GPU where available, falling back to the CPU and then to Windows OCR.
+Azur Promilia Omikuji is an unofficial Windows app that reads your own Azur Promilia pull history off the game's History screen, shows pity and luck for each banner and event, and makes share images and CSV exports. It only captures the game window to read its text: it does not modify the game, read its memory, intercept its traffic or click in it. Download the exe from Releases and run it; no installation or administrator rights are needed. Run the game at 16:9, open Probability → History, press Start reading in the app, and turn the pages one at a time, moving on when you hear the chime. A History screen in simplified Chinese, such as the Japanese client under a simplified fan translation, is read too, and its names are kept in traditional Chinese. Text is read by PaddleOCR on the GPU where available, falling back to the CPU and then to Windows OCR.

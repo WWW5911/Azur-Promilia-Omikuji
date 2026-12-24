@@ -14,6 +14,10 @@ namespace AzurPromilia;
 /// Names carry their rarity, and the game colours them by it as well: orange for 5★, purple for 4★, grey
 /// for 3★. The colour decides when the digit is misread, which Windows OCR often does with the 3. Times are in
 /// the server's time zone, as the screen says.
+/// A client in simplified Chinese, such as the Japanese one under a simplified fan translation, is taken to draw
+/// the same screen in simplified characters, 灵子 for 靈子 and 恒常观测 for 恆常觀測; its names are read back to
+/// the traditional ones (<see cref="SimplifiedNames"/>), so its records are the same as the traditional client's.
+/// No capture of such a client has been checked yet.
 /// </remarks>
 public sealed partial class AzurPromiliaScreen : IHistoryScreen
 {
@@ -62,8 +66,11 @@ public sealed partial class AzurPromiliaScreen : IHistoryScreen
 
     public string ProcessName => "AzurPromilia";
 
-    /// <summary>The traditional Chinese client. Windows ships this OCR with the zh-TW language pack.</summary>
-    public IReadOnlyList<string> TextLanguages => ["zh-Hant-TW", "zh-Hant", "zh-TW"];
+    /// <summary>
+    /// The traditional Chinese client, then the simplified one. Windows ships each OCR with its language pack;
+    /// either reads the other script's common characters, so whichever is installed is better than none.
+    /// </summary>
+    public IReadOnlyList<string> TextLanguages => ["zh-Hant-TW", "zh-Hant", "zh-TW", "zh-Hans-CN", "zh-Hans", "zh-CN"];
 
     public ScreenView? Locate(ScreenImage image)
     {
@@ -283,8 +290,8 @@ public sealed partial class AzurPromiliaScreen : IHistoryScreen
             Page = 0,
             TimestampKey = time,
             Timestamp = parsedTime.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture),
-            RewardId = name,
-            RewardName = name,
+            RewardId = SimplifiedNames.ToTraditional(name),
+            RewardName = SimplifiedNames.ToTraditional(name),
             Rank = rank,
             RewardType = type switch
             {
@@ -292,7 +299,7 @@ public sealed partial class AzurPromiliaScreen : IHistoryScreen
                 "靈子" => "anima",
                 _ => "",
             },
-            EventId = banner,
+            EventId = banner is null ? null : SimplifiedNames.ToTraditional(banner),
         };
         row.Extra["type_text"] = type ?? "";
         return row;
@@ -387,7 +394,7 @@ public sealed partial class AzurPromiliaScreen : IHistoryScreen
     {
         var line = Normalize(read);
         return line.Contains('角') || line.Contains('色') ? "角色"
-            : line.Contains('靈') || line.Contains('子') ? "靈子"
+            : line.Contains('靈') || line.Contains('灵') || line.Contains('子') ? "靈子"
             : null;
     }
 

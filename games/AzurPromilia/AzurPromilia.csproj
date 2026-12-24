@@ -9,6 +9,8 @@
     <EmbeddedResource Include="Mappings\*.csv" LogicalName="mappings.%(Filename)%(Extension)" />
     <!-- Pool and category names, and any framework text this game wants to say differently. -->
     <EmbeddedResource Include="Localization\*.json" LogicalName="locales.%(Filename)%(Extension)" />
+    <!-- What other clients call each banner and reward, read back to the traditional names records keep. -->
+    <EmbeddedResource Include="Names\*.csv" LogicalName="names.%(Filename)%(Extension)" />
     <!-- Samples of the page number's digits, built from screenshots; see PageDigits. -->
     <EmbeddedResource Include="PageDigits.txt" LogicalName="pagedigits.txt" Condition="Exists('PageDigits.txt')" />
   </ItemGroup>
