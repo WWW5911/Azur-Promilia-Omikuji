@@ -92,6 +92,8 @@ public sealed class HistoryLibrary(string folder, GameDefinition game)
         var existing = account.Rows.GetValueOrDefault(poolId) ?? [];
         var saved = existing.Select(row => row.Timestamp).ToHashSet(StringComparer.Ordinal);
         var accepted = rows.Where(row => !row.Unverified || !saved.Contains(row.Timestamp)).Select(row => row.Clone()).ToList();
+        // Only these are held back. A shorter reading of a saved group, left out below, is the same pulls seen in part.
+        var heldBack = rows.Count - accepted.Count;
         var existingPerSecond = existing.GroupBy(row => row.Timestamp).ToDictionary(group => group.Key, group => group.Count());
         if (Game.FindPool(poolId) is { Ordinals: OrdinalScope.Context })
         {
@@ -119,7 +121,7 @@ public sealed class HistoryLibrary(string folder, GameDefinition game)
         }
         if (markDirty)
         {
-            _heldBack += rows.Count - accepted.Count;
+            _heldBack += heldBack;
             RecordChanges(account, poolId, replaced);
             account.LastChanged = DateTime.UtcNow;
             _dirty.Add((account.Uid, poolId));

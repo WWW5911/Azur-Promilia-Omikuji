@@ -194,4 +194,34 @@ public class ContextMergeTests : IDisposable
 
         Assert.Equal(whole.Select(row => row.Uid).Order(), reloaded.Histories("1").Single().Rows.Select(row => row.Uid).Order());
     }
+
+    /// <summary>Reading part of a saved group again is not a format that could not be confirmed.</summary>
+    [Fact]
+    public void AGroupReadAgainInPartIsNotHeldBack()
+    {
+        var game = new ContextGame();
+        var library = new GachaKit.Storage.HistoryLibrary(_folder, game);
+        var catalog = GachaKit.Rewards.RewardCatalog.Empty(game);
+
+        library.Merge("1", "standard", Rows("a", "b", "c", "d", "e", "f", "g", "h", "i", "j"), null, "screen", catalog);
+        library.Merge("1", "standard", Rows("a", "b", "c", "d", "e"), null, "screen", catalog);
+
+        Assert.Equal(0, library.TakeNotes().HeldBack);
+    }
+
+    [Fact]
+    public void AnUnverifiedRowAtASavedTimeIsHeldBack()
+    {
+        var game = new ContextGame();
+        var library = new GachaKit.Storage.HistoryLibrary(_folder, game);
+        var catalog = GachaKit.Rewards.RewardCatalog.Empty(game);
+        library.Merge("1", "standard", Rows("a"), null, "screen", catalog);
+        var unverified = Rows("z");
+        unverified[0].Unverified = true;
+
+        library.Merge("1", "standard", unverified, null, "screen", catalog);
+
+        Assert.Equal(1, library.TakeNotes().HeldBack);
+        Assert.Equal("a", library.Histories("1").Single().Rows.Single().RewardId);
+    }
 }
